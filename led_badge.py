@@ -522,6 +522,206 @@ def fx_flythrough(n_frames, **_):
         frames.append(grid)
     return frames
 
+def fx_flythrough2(n_frames, **_):
+    """Gate-seated tunnel: hairline depth rings marching out of a portal.
+
+    The long-reviewed CANDIDATE-5 build (V37 lineage), ported verbatim:
+
+      * Fixed root at the panel focus (21.5, 5.0); the whole composition is
+        seated 4 rows low (mark axis row 9) so the bottom bleeds like a gate
+        and more of the outward ladder stays visible.
+      * 24 slots/loop (TRIPS): a ring slot crosses every 4.5 units of
+        advance, i.e. one burst per n_frames/24 frames. adv = 108*u spans
+        exactly 24 slots -> structurally seam-exact at ANY --frames value.
+      * Radius map: linear to LIN=9, then the decel velocity profile
+        (entry 1.25x -> exit 0.75x; rho(u)=9+15*(u+0.5*(0.5u-0.5u^2))) - the
+        profile with zero derivative at the kink was a provable 5-frame
+        freeze; this one never stalls and its integral is exactly normalised.
+      * Strokes split at THIN_DEEP=16: inside, a pure 1-cell contour by
+        boundary imprint (one stamped cell per crossing of column & row),
+        with a nearest-pair bridge so small mouths can never disconnect;
+        outside, a head ramp 1.0 -> ~2.0 px outward (deblocked below 1.5 so
+        growth never starts thicker than the hairline contract).
+      * Aspect: trip from AY_MOUTH 1.25 at birth to AY_BASE 1.55 by r=16,
+        then a flat-0.35 far-field squash - the tunnel's foreshortening.
+      * Centre mark: 8-cell ring (2x2 hole) cut from the round-half-up
+        stencil of radius 2 about (21.5, 5.5), ridden on the seated axis
+        and clipped to the panel (the bottom pair bleeds off = gate look).
+    """
+    PERIOD, TRIPS = 4.5, 24
+    R0, R1, LIN = 4.5, 24.0, 9.0
+    AY_MOUTH, AY_BASE, AY_FLAT = 1.25, 1.55, 0.35
+    THIN_DEEP, SEAT = 16.0, 4
+    GROW, GROWK = 1.0, 1.3
+    ax = (W_PHYS - 1) / 2.0            # 21.5: fixed root, zero sway
+    ay = (H - 1) / 2.0                 # 5.0
+    live = (int(math.floor(ax)), int(math.floor(ay)) + SEAT)
+    yy, xx = np.mgrid[0:H, 0:W_PHYS]
+
+    # 8-cell centre stencil: round-half-up radius-2 ring, corners cut
+    raw = np.floor(np.hypot(xx - 21.5, yy - 5.5) + 0.5) == 2.0
+    er, ec = np.nonzero(raw)
+    rmin, rmax, cmin, cmax = er.min(), er.max(), ec.min(), ec.max()
+    corner = ~(((er == rmin) | (er == rmax)) & ((ec == cmin) | (ec == cmax)))
+    mark = np.zeros((H, W_PHYS), dtype=bool)
+    mr, mc = er[corner] + live[1] - 5, ec[corner] + live[0] - 21
+    ok = (mr >= 0) & (mr < H) & (mc >= 0) & (mc < W_PHYS)
+    mark[mr[ok], mc[ok]] = True
+
+    def mouth_ay(r):
+        if r <= LIN:
+            return AY_MOUTH
+        return AY_MOUTH + min(1.0, (r - LIN) / (THIN_DEEP - LIN)) * 0.30
+
+    def solidity(cells):                # 8-connected pieces of a cell set
+        seen, pieces = set(), 0
+        for c in cells:
+            if c in seen:
+                continue
+            pieces += 1
+            st = [c]
+            seen.add(c)
+            while st:
+                y, x = st.pop()
+                for dy in (-1, 0, 1):
+                    for dx in (-1, 0, 1):
+                        t = (y + dy, x + dx)
+                        if t in cells and t not in seen:
+                            seen.add(t)
+                            st.append(t)
+        return pieces
+
+    def bridge(cells, dj, r):
+        # step cells between the closest pair until one piece remains
+        for _ in range(24):
+            best, seen, pieces = None, set(), []
+            for c in cells:
+                if c in seen:
+                    continue
+                st = [c]
+                seen.add(c)
+                piece = []
+                while st:
+                    cur = st.pop()
+                    piece.append(cur)
+                    for dy in (-1, 0, 1):
+                        for dx in (-1, 0, 1):
+                            t = (cur[0] + dy, cur[1] + dx)
+                            if t in cells and t not in seen:
+                                seen.add(t)
+                                st.append(t)
+                pieces.append(piece)
+            if len(pieces) == 1:
+                break
+            for i in range(len(pieces)):
+                for j in range(i + 1, len(pieces)):
+                    for a in pieces[i]:
+                        for b in pieces[j]:
+                            dd = max(abs(a[0] - b[0]), abs(a[1] - b[1]))
+                            if best is None or dd < best[0]:
+                                best = (dd, a, b)
+            if best is None:
+                break
+            _, a, b = best
+            steps, y, x = [], a[0], a[1]
+            while (y, x) != b:
+                y += 0 if b[0] == y else (1 if b[0] > y else -1)
+                x += 0 if b[1] == x else (1 if b[1] > x else -1)
+                steps.append((y, x))
+            added = False
+            for c in steps:
+                if c not in cells and r - 1.0 <= dj[c] <= r + 2.0:
+                    cells.add(c)
+                    added = True
+            if not added:
+                break
+        return cells
+
+    def imprint(axr, ayr, r, lay_ay):
+        # one stamped cell per boundary crossing of every column and row:
+        # closed, single-cell contour - cannot be thinner than 1 px
+        m = np.zeros((H, W_PHYS), dtype=bool)
+        for x in range(max(0, axr - int(r) - 2), min(W_PHYS, axr + int(r) + 3)):
+            v = r * r - (x - axr) ** 2
+            if v <= 0:
+                continue
+            for sgn in (-1, 1):
+                iy = int(round(ayr + sgn * math.sqrt(v) / lay_ay))
+                if 0 <= iy < H:
+                    m[iy, x] = True
+        for y in range(max(0, ayr - int(r / lay_ay) - 2),
+                       min(H, ayr + int(r / lay_ay) + 3)):
+            v = r * r - ((y - ayr) * lay_ay) ** 2
+            if v <= 0:
+                continue
+            for sgn in (-1, 1):
+                ix = int(round(axr + sgn * math.sqrt(v)))
+                if 0 <= ix < W_PHYS:
+                    m[y, ix] = True
+        return m
+
+    def deblock(lay, axr, ayr, r, lay_ay):
+        # erode the outer cell of any 2x2 until no stroke exceeds 1 px here
+        dj = np.hypot(xx - axr, (yy - ayr) * lay_ay)
+        changed = True
+        while changed:
+            changed = False
+            for y in range(H - 1):
+                for x in range(W_PHYS - 1):
+                    if (lay[y, x] and lay[y + 1, x] and
+                            lay[y, x + 1] and lay[y + 1, x + 1]):
+                        cands = [c for c in [(y, x), (y, x + 1), (y + 1, x),
+                                             (y + 1, x + 1)] if lay[c]]
+                        lay[max(cands, key=lambda c: dj[c])] = False
+                        changed = True
+        return lay
+
+    def rho(s):
+        # decel velocity profile: 1.25x entry (no kink stall) -> 0.75x edge
+        if s <= LIN:
+            return s
+        u = min(1.0, (s - LIN) / (R1 - LIN))
+        return LIN + (R1 - LIN) * (u + 0.5 * (0.5 * u - 0.5 * u * u))
+
+    frames = []
+    for f in range(n_frames):
+        u = f / max(1, n_frames)
+        adv = TRIPS * PERIOD * u
+        g = np.zeros((H, W_PHYS), dtype=bool)
+        for j in range(-60, 61):
+            s = adv - j * PERIOD
+            if not (R0 <= s <= R1):
+                continue
+            r = rho(s)
+            kp = min(1.0, max(0.0, (r - LIN) / 4.5))
+            d = max(0.0, (r - LIN) / (R1 - LIN))
+            axr = int(math.floor(21.5))               # fixed-root axis
+            ayr = int(math.floor(5.0)) + SEAT         # seated at row 9
+            if r < THIN_DEEP:
+                lay_ay = mouth_ay(r)
+                lay = imprint(axr, ayr, r, lay_ay)
+                clipped = (axr - r < 0 or axr + r >= W_PHYS or
+                           ayr - r / lay_ay < 0 or ayr + r / lay_ay >= H)
+                if r < LIN and not clipped:
+                    cells = set(zip(*np.nonzero(lay)))
+                    dj = np.hypot(xx - axr, (yy - ayr) * lay_ay)
+                    if solidity(cells) > 1:
+                        cells = bridge(cells, dj, r)
+                        lay = np.zeros((H, W_PHYS), dtype=bool)
+                        for (cy_, cx_) in cells:
+                            lay[cy_, cx_] = True
+            else:
+                head = 1.0 + kp * GROW * (d ** GROWK)
+                lay_ay = AY_BASE * (1.0 + kp * AY_FLAT * d)
+                dj = np.hypot(xx - axr, (yy - ayr) * lay_ay)
+                lay = (dj >= r) & (dj < r + head)
+                if head < 1.5:
+                    lay = deblock(lay, axr, ayr, r, lay_ay)
+            g |= lay
+        frames.append(g | mark)
+    return frames
+
+
 def fx_raypulse(n_frames, **_):
     """Eight warp rays firing dashes outward from a dark vanishing point.
 
@@ -619,47 +819,6 @@ def fx_dna(n_frames, **_):
                     grid[ry, x] = True
                 if z_val > 0.2 and 0 <= ry + 1 < H:
                     grid[ry + 1, x] = True
-        frames.append(grid)
-    return frames
-
-
-def fx_wave3d(n_frames, **_):
-    """3D perspective terrain plane with advancing wave ridges & horizon convergence."""
-    n_slices = 4
-    frames = []
-    for f in range(n_frames):
-        t = 2 * math.pi * f / n_frames
-        step = (f / n_frames) * 2.0  # Integer multiple -> zero-seam loop
-        frac = step % 1.0
-        shift_id = int(step)
-        grid = np.zeros((H, W_PHYS), dtype=bool)
-
-        # Perspective terrain side boundaries & distant horizon line at y=1
-        draw_line(grid, 13, 1, 0, 10)
-        draw_line(grid, 30, 1, 43, 10)
-        grid[1, 13:31] = True
-
-        occluded_above = np.full(W_PHYS, H, dtype=int)
-
-        # Render front-to-back so foreground wave crests hide valleys behind them
-        for i in range(n_slices):
-            z = 1.0 + (i + (1.0 - frac)) * 0.65
-            half_w = 21.5 / z
-            x_left = max(0, int(round(21.5 - half_w)))
-            x_right = min(W_PHYS - 1, int(round(21.5 + half_w)))
-            base_y = 1.0 + 9.2 / z
-            amp = 2.4 / z
-            ridge_id = i - shift_id
-
-            for x in range(x_left, x_right + 1):
-                nx = (x - 21.5) / max(1.0, half_w)
-                h = math.sin(nx * math.pi * 2.0 + ridge_id * 1.4) * math.cos(t - ridge_id * 0.8)
-                py = int(round(base_y - amp * h))
-                if py < occluded_above[x]:
-                    if 1 <= py < H:
-                        grid[py, x] = True
-                    occluded_above[x] = min(occluded_above[x], py)
-
         frames.append(grid)
     return frames
 
@@ -821,6 +980,326 @@ def fx_heartbeat(n_frames, **_):
                     grid[r, W_PHYS - 6 + c] = True
 
         frames.append(grid)
+    return frames
+
+
+# The improved heart: rounded lobe shoulders over a 2-row cleft, closed waist,
+# 9-7-5-3-1 V-tip. One definition, used by heart-balloons (art + balloon
+# stencil) and by pulse's ripple field / pulse2's heartbeat.
+IMPROVED_HEART = (".##...##.",     # rounded shoulders over a 3-wide cleft
+                  "####.####",     # lobes flare out, cleft pins to 1 col
+                  "#########",     # waist closes
+                  ".#######.", "..#####..", "...###...", "....#....")
+
+
+def _pulse_frames(n_frames, heart_top, peak, stages, rings, head, **_):
+    """Shared pulse renderer: a small beating heart at a chosen anchor row
+    plus the HEART-SHAPED ripple field grown from a caller-chosen `peak`
+    silhouette (fx_pulse seeds from the classic heart, fx_pulse2 from the
+    improved 2-row-cleft one that heart-balloons shipped with).
+
+    Heart states - the biggest sprite of the first design is GONE: it used to
+    paint over 7 rows of rings every beat, blanking the centre. Now the heart
+    pulses SMALL -> TINY (larger/smaller, 21 -> 13 lit cells), which keeps the
+    lub-dub while handing those rows back to the ripples.
+
+    Seed - the field is measured against `peak`, a 7-row lobed outline:
+    level sets of a stubby 4-row sprite round off into a circle within two
+    pixels, so seeding from the peak is what keeps every ripple recognisably
+    heart-shaped (cleft and both lobes) as it scales past the panel.
+
+    heart_top is PEAK's first row; SMALL is centred on it (+1) and TINY again
+    (+2), so both states stay centred on the same axis.
+
+    `stages` lists the beat palette: ascending (probability-bound, sprite
+    key, row offset above heart_top) triples; the key maps onto the sprite
+    table below. fx_pulse passes the classic 2-stage SMALL/TINY beat and
+    pulse2 passes heart-balloons' 3-stage windows, so the variant reads as
+    the same heart animation running over pulse's ripple field.
+
+    Core pulse: centered heart beating lub-dub while HEART-SHAPED ripples
+    ripple away from it to all four panel edges.
+
+    Ripple geometry (the signal-animation idea, anchored to the heart instead
+    of to an antenna): every pixel gets the Euclidean distance to the heart
+    silhouette's own pixels, so the level sets of that field ARE heart outlines
+    that grow and leave the panel shaped like their source - same
+    `(d - advance) % PERIOD < HEAD` banding fx_signal uses for its arcs.
+
+    Loop math:
+      * BEATS integer heart cycles per loop -> sprite state identical at u=0/1
+      * advance per loop is exactly RINGS whole periods -> frame n lands on
+        frame 0 for ANY --frames value (no float drift)
+    Outlines are NOT fitted to the panel: they overscale it at will and simply
+    clip at the edge (design review). The heart paints LAST, so no ripple
+    covers it - they roll out from behind it.
+    """
+    BEATS = 4                  # heart pulses per loop (~45 bpm at speed 8)
+    PERIOD = 6.0               # ring spacing, in pixels of heart-distance
+    ADVANCE = PERIOD * rings   # whole periods per loop -> seam-exact
+    # rings = ripple speed (periods advanced per loop), head = band width:
+    # owned by the wrappers so tuning a variant never touches its sibling
+    SPRITES = {"BIG": IMPROVED_HEART,
+               "SMALL": (".##.##.", "#######", ".#####.", "..###..", "...#..."),
+               "TINY": ("##.##", "#####", ".###.", "..#..")}
+
+    y, x = np.mgrid[0:H, 0:W_PHYS]
+    # distance field: min over every lit cell of the seed silhouette
+    seed_y = [heart_top + r for r, row in enumerate(peak)
+              for c, ch in enumerate(row) if ch == "#"]
+    seed_x = [(W_PHYS - len(peak[0])) // 2 + c
+              for r, row in enumerate(peak) for c, ch in enumerate(row)
+              if ch == "#"]
+    dist = np.full((H, W_PHYS), 1e9, dtype=float)
+    for sy, sx in zip(seed_y, seed_x):
+        dist = np.minimum(dist, np.hypot(x - sx, y - sy))
+
+    frames = []
+    for f in range(n_frames):
+        u = f / max(1, n_frames)
+        # dist==0 cells ARE the seed silhouette: left lit, they flood the whole
+        # 7-row shape every birth band (the "big heart" sneaking back in, now
+        # via the ripples). The seed only anchors the field - the sprite is the
+        # sole owner of those cells, so rings are born just outside it.
+        ring = ((dist - u * ADVANCE) % PERIOD < head) & (dist > 0.0)
+        grid = ring.copy()
+
+        # beat: first stage whose bound the phase is under
+        phase = (u * BEATS) % 1.0
+        for bound, key, row_off in stages:
+            if phase < bound:
+                sprite, top = SPRITES[key], heart_top + row_off
+                break
+        x0 = (W_PHYS - len(sprite[0])) // 2
+        for r, row in enumerate(sprite):
+            for c, ch in enumerate(row):
+                if ch == "#":
+                    grid[top + r, x0 + c] = True
+        frames.append(grid)
+    return frames
+
+
+def fx_heart_balloons(n_frames, **_):
+    """[PORTRAIT] Source heart low on the vertical strip, pulsing through
+    THREE stages (TINY -> SMALL -> BIG), releasing HEART BALLOONS that float
+    up the strip untouched.
+
+    Source heart - three stages make the heart unmistakable: the eye catches
+    the full expansion (BIG) against the rest (TINY) and reads the shape in
+    the SMALL shoulder between them. BIG is the improved silhouette: a 2-row
+    cleft, two round lobes and a clean single-cell tip.
+
+    Balloons - once a balloon leaves the source it is STATIC: fixed size,
+    fixed heart outline (the improved BIG shape stamped as a stencil), only
+    its row offset changes as it rises. No growth, no reshaping - a balloon
+    is a copy of the source heart, already committed.
+
+    Loop math: each balloon rises RISE rows per rise cycle; CYCLES is an
+    integer -> the phase set {u*CYCLES + j/RINGS} is identical at u=0 and u=1,
+    so frame n lands on frame 0 for ANY --frames value. RISE > 40 pushes a
+    balloon fully past row 0 before its phase wraps, so rings exit clipped -
+    never popped. The sprite paints LAST: a newborn balloon outline lying on
+    the heart rolls out from behind it.
+    """
+    RINGS = 3                  # concurrent balloons (RISE/RINGS ~ 15 rows apart)
+    CYCLES = 2                 # rise runs per loop -> exact seam
+    RISE = 46.0                # travel per run; > panel, so balloons clip out
+    BIG = IMPROVED_HEART              # shared with pulse's ripple seed
+    SMALL = (".##.##.", "#######", ".#####.", "..###..", "...#...")
+    TINY = ("##.##", "#####", ".###.", "..#..")
+    P_TOP = 34                 # BIG rows 34..40; 34 clear rows above it
+
+    # balloon stencil = outline of BIG's solid shape, stamped at heart rows
+    big = np.array([[ch == "#" for ch in row] for row in BIG])
+    stamp = np.zeros((P_ROWS, P_COLS), dtype=bool)
+    x0 = (P_COLS - big.shape[1]) // 2
+    stamp[P_TOP:P_TOP + big.shape[0], x0:x0 + big.shape[1]] = big
+    core = stamp.copy()                      # 4-neighbour erosion = solid fill
+    core[1:, :] &= stamp[:-1, :]
+    core[:-1, :] &= stamp[1:, :]
+    core[:, 1:] &= stamp[:, :-1]
+    core[:, :-1] &= stamp[:, 1:]
+    balloon = stamp & ~core                  # 1-px heart outline stencil
+
+    frames = []
+    for f in range(n_frames):
+        u = f / max(1, n_frames)
+        grid = np.zeros((P_ROWS, P_COLS), dtype=bool)
+        for j in range(RINGS):
+            rise = int(round(((u * CYCLES + j / RINGS) % 1.0) * RISE))
+            if rise >= P_ROWS:
+                continue
+            # static stencil lifted `rise` rows: canvas[r - rise] = stencil[r]
+            grid[:P_ROWS - rise] |= balloon[rise:]
+
+        # 3-stage lub-dub: BIG peaks, SMALL shoulders, TINY rest
+        p = (u * 4) % 1.0
+        if p < 0.08 or 0.72 <= p < 1.0:
+            sprite, top = TINY, P_TOP + 2
+        elif p < 0.15 or 0.65 <= p < 0.72:          # rising / falling shoulder
+            sprite, top = SMALL, P_TOP + 1
+        elif p < 0.32 or 0.48 <= p < 0.65:          # the two peaks
+            sprite, top = BIG, P_TOP
+        else:
+            sprite, top = SMALL, P_TOP + 1
+        x0s = (P_COLS - len(sprite[0])) // 2
+        for r, row in enumerate(sprite):
+            for c, ch in enumerate(row):
+                if ch == "#":
+                    grid[top + r, x0s + c] = True
+        frames.append(grid.T)      # physical (H, W_PHYS) layout for flash/PNG
+    return frames
+
+
+# classic 2-stage pulse beat: SMALL stands in for the expanded window
+_PULSE_STAGES = ((0.15, "TINY", 2), (0.32, "SMALL", 1),
+                 (0.48, "TINY", 2), (0.65, "SMALL", 1), (1.0, "TINY", 2))
+# heart-balloons' beat: BIG / SMALL / TINY with bear shoulders
+_HB_STAGES = ((0.08, "TINY", 2), (0.15, "SMALL", 1), (0.32, "BIG", 0),
+              (0.48, "SMALL", 1), (0.65, "BIG", 0), (0.72, "SMALL", 1),
+              (1.0, "TINY", 2))
+
+
+def fx_pulse(n_frames, **_):
+    """Pulsating CENTERED heart: rows 2-8, equal room above and below.
+
+    `pulse` is the reviewed-good original: rings 10 / head 1.5 as shipped.
+    Every variant (pulse2) tunes ITS OWN rings/head - this wrapper's values
+    are never touched by geometry experiments."""
+    return _pulse_frames(n_frames, heart_top=2,
+                         peak=(".##...##.", "#########", "#########",
+                               ".#######.", "..#####..", "...###...", "....#...."),
+                         stages=_PULSE_STAGES, rings=10, head=1.5)
+
+
+def fx_pulse2(n_frames, **_):
+    """TEMPORARY variant of pulse: pulse's ripple physics, but shaped as
+    close to heart-balloons as the landscape geometry allows - the seeded
+    ripples grow from IMPROVED_HEART, and the source heart runs the same
+    3-stage beat (TINY -> SMALL -> filled BIG) with the same windows as the
+    portrait animation. Kept for side-by-side review; one of pulse/pulse2
+    wins and the other disappears."""
+    return _pulse_frames(n_frames, heart_top=4, peak=IMPROVED_HEART,
+                         stages=_HB_STAGES, rings=8, head=0.9)
+
+
+def fx_pulse_portrait(n_frames, **_):
+    """[PORTRAIT] heart-balloons' 3-stage heart, CENTRED (rows 18..24, col 5),
+    emitting ripples in two phases:
+
+      1. BIRTH: an outline of the heart spawns ON the heart and scales up
+         fast (geometric, first GROW_FRAC of its life) to S_GOOD - the size
+         where the visible part of the heart shape still reads best - and
+         then FREEZES at that size forever. No further scaling: a frozen
+         outline can only ever look like the approved heart.
+      2. TRAVEL: the frozen outline SPLITS AT THE HEART'S CENTRE ROW: its
+         upper half (the lobes' arch) departs upward, its lower half (the
+         chord/tip) departs downward - one birth ripples outward both ways.
+         Each piece runs TRAVEL rows until it is fully clipped past the panel
+         edge (traversal ends off-screen, so pieces die by leaving, never by
+         a kill switch popping a visible shape). Clipping is allowed by
+         design review.
+
+    Loop math: phase set {u*RUNS + k/RINGS} with integer RUNS is invariant
+    at u=0/1, and BEATS integer beat cycles -> seam-exact for ANY --frames
+    value. The sprite paints LAST: rings lie on the heart at birth.
+    """
+    BEATS = 4                  # same beat windows as pulse2 / heart-balloons
+    RINGS = 2                  # concurrent ripples (each splits into halves);
+                                # a full pair in flight keeps the strip calm
+    RUNS = 4                   # lives per loop -> exact seam; travel rounds to
+                                # ~1 whole row per frame (no stalled frames)
+    GROW_FRAC = 0.15           # first 15% of life: grow to S_GOOD, then freeze
+    S_GOOD = 1.5               # frozen ripple size (~14 px wide, sides clip)
+    TRAVEL = 26.0              # rows walked before the ring is fully off-panel
+    P_TOP = 18                 # heart rows 18..24, col 1..9: centred both axes
+
+    stamp = np.zeros((P_ROWS, P_COLS), dtype=bool)
+    x0 = (P_COLS - len(IMPROVED_HEART[0])) // 2
+    for r, row in enumerate(IMPROVED_HEART):
+        for c, ch in enumerate(row):
+            if ch == "#":
+                stamp[P_TOP + r, x0 + c] = True
+    yc, xc = (P_TOP + 3), (P_COLS - 1) / 2.0      # heart centre (21, 5)
+    rr, cc = np.mgrid[0:P_ROWS, 0:P_COLS]
+
+    # Authored departing art (11 wide = full column, 8-connected by hand):
+    #   crown: lobe caps -> flanks flaring down -> cleft notch dropping to a
+    #          centre floor cell -> open cut ends at the hinge row
+    #   wedge: open ends at the hinge, funneling row by row to the tip
+    def stamp_from(rows, at_row):
+        m = np.zeros((P_ROWS, P_COLS), dtype=bool)
+        for r, row in enumerate(rows):
+            for c, ch in enumerate(row):
+                if ch == "#":
+                    m[at_row + r, c] = True
+        return m
+    crown = stamp_from((".###...###.",        # lobes over a WIDE heart gap
+                        "#...#.#...#",        # flanks + both edge hints (sym!)
+                        ".....#....."),       # centre tip drops 1 row -> V-sharp
+                       P_TOP - 3)             # rows 15..17, above the heart
+    wedge = stamp_from(("#.........#",        # open ends at the hinge side
+                        ".#.......#.",
+                        "..#.....#..",
+                        "...#...#...",
+                        "....#.#....",
+                        ".....#....."),       # tip
+                       P_TOP + 7)              # just below the heart bottom
+
+    frames = []
+    for f in range(n_frames):
+        u = f / max(1, n_frames)
+        grid = np.zeros((P_ROWS, P_COLS), dtype=bool)
+        for k in range(RINGS):
+            phase = (u * RUNS + k / RINGS) % 1.0
+            if phase < GROW_FRAC:
+                # BIRTH: outline of the seed heart, growing to S_GOOD
+                scale = S_GOOD ** (phase / GROW_FRAC)
+                sr = np.rint(yc + (rr - yc) / scale).astype(int)
+                sc = np.rint(xc + (cc - xc) / scale).astype(int)
+                valid = ((sr >= 0) & (sr < P_ROWS)
+                         & (sc >= 0) & (sc < P_COLS))
+                solid = valid & stamp[np.clip(sr, 0, P_ROWS - 1),
+                                      np.clip(sc, 0, P_COLS - 1)]
+                # 8-NEIGHBOUR erosion keeps the scaled contour one line
+                core = solid.copy()
+                core[1:, :] &= solid[:-1, :]
+                core[:-1, :] &= solid[1:, :]
+                core[:, 1:] &= solid[:, :-1]
+                core[:, :-1] &= solid[:, 1:]
+                core[1:, 1:] &= solid[:-1, :-1]
+                core[1:, :-1] &= solid[:-1, 1:]
+                core[:-1, 1:] &= solid[1:, :-1]
+                core[:-1, :-1] &= solid[1:, 1:]
+                grid |= solid & ~core                        # ripple ring
+                continue
+            # DEPARTURE: hand-authored halves. A cut slice of a 3-row solid
+            # can never re-outline into anything heart-like (erosion yields a
+            # flat bar), so the pieces are their own art, drawn 8-connected
+            # by hand: a crown with two lobes over a cleft, wedge funneling
+            # to the tip. Frozen size (no scaling) - travel is pure shifts.
+            # travel runs to TRAVEL at phase 1.0 -> dies off-panel
+            offset = int(round(((phase - GROW_FRAC) / (1.0 - GROW_FRAC))
+                               * TRAVEL))
+            grid[:P_ROWS - offset] |= crown[offset:]    # crown climbs
+            grid[offset:] |= wedge[:P_ROWS - offset]     # wedge sinks
+
+        # 3-stage beat, windows identical to heart-balloons, now centred
+        phase = (u * BEATS) % 1.0
+        if phase < 0.08 or 0.72 <= phase < 1.0:
+            sprite, top = ("##.##", "#####", ".###.", "..#.."), P_TOP + 2
+        elif phase < 0.15 or 0.65 <= phase < 0.72:
+            sprite, top = (".##.##.", "#######", ".#####.", "..###..", "...#..."), P_TOP + 1
+        elif phase < 0.32 or 0.48 <= phase < 0.65:
+            sprite, top = IMPROVED_HEART, P_TOP
+        else:
+            sprite, top = (".##.##.", "#######", ".#####.", "..###..", "...#..."), P_TOP + 1
+        sx = (P_COLS - len(sprite[0])) // 2
+        for r, row in enumerate(sprite):
+            for c, ch in enumerate(row):
+                if ch == "#":
+                    grid[top + r, sx + c] = True
+        frames.append(grid.T)      # physical (H, W_PHYS) layout for flash/PNG
     return frames
 
 
@@ -1828,7 +2307,6 @@ def fx_gum(n, **_):
         strain = (t > 0.45) and not pop and not shred
         shx = 1 if (strain and t > 0.66 and f // 2 % 2) else 0
         ex = [14 + shx, 21 + shx]
-        eyebrow = -1 if strain else 0
         for i, x in enumerate(ex):                      # wide-set eyes
             y = 3
             if strain_eyes:                            # strain: squeezed X eyes
@@ -1857,7 +2335,6 @@ def fx_gum(n, **_):
             outline(g, gx, gy, rx, ry)
         elif t < 0.94:                                 # POP
             p = (t - 0.80) / 0.14
-            sx_, sy_ = 0.5, 0.5
             for i in range(16):                         # rays
                 th = 2 * math.pi * i / 16
                 L = 3 + 5 * min(1, p * 1.6)
@@ -1916,7 +2393,6 @@ def fx_boing(n, **_):
         outline(g, x, y, rx, ry)
         # face on the ball: eyes swap sides on direction change
         ey = int(round(y)) - 1
-        dx = -1 if back else 1
         for ex in (int(round(x)) + 1, int(round(x)) - 1):
             if 0 <= ey < H and 0 <= ex < W_PHYS:
                 g[ey, ex] = True
@@ -2361,6 +2837,259 @@ def fx_glitch(n_frames, text=None, **_):
     return frames
 
 
+# ==============================================================================
+# PORTRAIT GENERATORS (badge held VERTICALLY: 11 wide x 44 tall canvas)
+# ==============================================================================
+#
+# portrait canvas: P_ROWS rows x P_COLS cols  (44 rows tall, 11 columns wide)
+# Every frame is transposed into the physical (H, W_PHYS) matrix before it is
+# returned, so save_spritesheet / save_spritesheet / flashing stay untouched;
+# only the previews (GIF, terminal) rotate them upright when listed in
+# PORTRAIT_FX.
+P_COLS = H              # 11 -> portrait canvas columns
+P_ROWS = W_PHYS         # 44 -> portrait canvas rows
+
+# --- static layers lifted straight from custom/Gemini_Generated_Image_*.png ---
+_PALM_SUN = [                        # rows 0..7: disc + fixed 4-point flare
+    (0, (4,)),
+    (1, (1, 3, 4, 6)),
+    (2, (2, 3, 4, 5)),
+    (3, (2, 3, 4, 5)),
+    (4, (1, 2, 3, 4, 5, 6)),
+    (5, (2, 3, 4, 5)),
+    (6, (1, 3, 4, 6)),
+    (7, (4,)),
+]
+_PALM_FRONDS = [
+    (13, (1, 2, 5, 8, 9)),
+    (14, (0, 3, 5, 7, 10)),
+    (15, (4, 6)),
+    (16, (2, 3, 5, 7, 8)),
+    (17, (1, 4, 5, 6, 9)),
+    (18, (0, 3, 5, 7, 10)),
+    (19, (2, 5, 8)),
+    (20, (2, 5, 8)),
+    (21, (1, 5, 9)),
+    (22, (1, 5, 9)),
+]
+# trunk: 18 rows (two shorter than the 20-row source art — crown moved down 2
+# so the sky band can breathe). The S-profile keeps its shape: the two longest
+# flat runs (base 4 and base 3) lost one row each, everything else is intact.
+_PALM_TRUNK = {
+    r: (5 if r <= 25 else 4 if r <= 29 else 3 if r <= 33 else 4 if r <= 36 else 5)
+    for r in range(23, 41)
+}
+_PALM_TRUNK[40] = 6
+_PALM_TRUNK_EXTRA = ((39, 6), (40, 7))
+# Representative row per flat run of the trunk base (21-23, 24-28, 29-33,
+# 34-36, 37-39, 40). Quantising the taper per run keeps `d` constant inside a
+# run, so the trunk line can never bulge or notch against its own neighbours
+# (the quantised threshold used to land mid-run -> a 1 px serif, 15 frames).
+_PALM_TRUNK_REPS = {}
+_prev = None
+_run = None
+for _r in range(23, 41):
+    _b = _PALM_TRUNK[_r]
+    if _prev is None or _b != _prev:
+        _run = _r
+    _PALM_TRUNK_REPS[_r] = _run
+    _prev = _b
+_PALM_SHORE = (
+    tuple([1, 2, 3, 4, 5, 6, 8, 9]),                 # top edge (static)
+    tuple([0, 1, 3, 4, 5, 6, 7, 8, 9, 10]),          # sand (static, art gaps kept)
+    tuple([0, 2, 3, 4, 5, 6, 7, 8, 9, 10]),          # base (static)
+)
+# loop tunables (module level so the seam/phase search can tune them, and so
+# the docstring keeps one place to explain them)
+_PALM_WIND_CYCLES = 3         # gusts per loop (integer -> exact seam)
+_PALM_WIND_PHASE = 5.25       # radians; keeps gust crossings off frame 0
+_PALM_TWINKLE_PHASE = 0.125
+_PALM_COCO_PHASE = 0.27
+
+# in-place shore twinkle: rows 42/43 NEVER change (pure source art); row 41
+# twinkles on FIXED cells - no translation anywhere. Several
+# desynchronised even rates ((u*K) int parity, seam-exact at u=1 since K is
+# even) blend into an event about every other frame. _PALM_GLINTS lights an art
+# gap; _PALM_GRAINS briefly darkens a lit cell (soft grain shadow). Grain
+# columns never both bracket col 2 (row 42's own gap), so a twinkle can't
+# strand cell (41, 2) - the lone-speck regression would catch it.
+_PALM_GLINTS = ((41, 7, 6),)
+_PALM_GRAINS = ((41, 1, 8), (41, 4, 14), (41, 6, 18), (41, 9, 22))
+
+
+def _palm_trunk_col(r, wind, dx_crown):
+    """Column of the trunk at row r after this frame's bend (mirror of the draw)."""
+    base = _PALM_TRUNK[r]
+    if r >= 40:
+        d = 0
+    elif _PALM_TRUNK_REPS[r] == 23:
+        d = dx_crown                 # rows 23-25 ride with the collar exactly
+    else:
+        # k**0.6 keeps the bend off further down the trunk, so rows around an
+        # art step (base 4->3 at row 30) don't step 2 columns at once; using the
+        # run's REP row makes d constant across the whole flat run -> no local
+        # extremum can form anywhere except the art's own elbow (33 -> 34)
+        rep = _PALM_TRUNK_REPS[r]
+        k = max(0.0, (40 - rep) / 19.0) ** 0.6
+        d = int(round(wind * k))
+    # floor at column 3 = the source art's own leftmost trunk column: without it
+    # a left gust pushes rows 30-33 to col 2, which enters the coconut lane's
+    # 1-col clearance and can swallow a whole falling coconut
+    return max(3, min(P_COLS - 1, base + d))
+
+
+def fx_palm(n_frames, **_):
+    """[PORTRAIT] Sun over a swaying palm: gusts bend crown and trunk in a
+    one-frame top-down whip (upper fronds lead, collar + trunk follow), a bird
+    crosses the sky twice, a coconut drops one lane at a time, and all three
+    shore rows boil at their own rate.
+
+    Layout (44 rows tall, 11 cols wide, art from Gemini_Generated_Image_*.png):
+      rows  0.. 7  sun disc + fixed 4-point flare; only the flare ENDS twinkle,
+                   staggered in 2 px halves so the disc never snaps 4<->8 wide
+      rows  8..12  sky band: body row 10, wings row 9 / 11, and rows 8 + 12 are
+                   reserved EMPTY - the bird always keeps a 1-px gap to the sun
+                   (row 7) and to the crown (row 13), diagonally too
+      rows 13..22  cross-hatched frond crown (source crown moved down 2 so the
+                   sky can breathe); tips slide OUT of frame (no clamping)
+      rows 23..40  trunk: the source S-profile truncated by 2 rows (the long
+                   base-4 / base-3 runs each lost one row); coconut lanes are
+                   cols 1 and 9 - the only lanes clear of fronds and trunk
+      rows 41..43  shore = the source footer bar as SAND: completely static, no
+                   translation in any row (scrolling reads as water); all shore
+                   life is five FIXED in-place twinkles on row 41, the organic
+                   motion comes from the gusts / bird / coconut / sun above
+
+    Loop rules: every cycle runs an integer number of periods per loop, and the
+    phase offsets below were searched so no gust/flare/transition lands on
+    frame 0 -> the seal delta stays ~= the median frame delta.
+    """
+    N_COCO = 2            # one per lane
+    COCO_LIFE = 0.5       # exactly half a loop each, phase-offset by 0.5 ->
+                           # ONE coconut always on screen, never two (a coconut
+                           # falling is what keeps the near-static sand alive)
+    COCO_FALLS = 2         # runs per half-loop: the coconut drops, lands, and
+                           # restarts sooner -> fall speed x2 without ever
+                           # opening a gap (or two) on screen
+    # phase comes from _PALM_COCO_PHASE (module level): both spawn/despawn
+    # hand-offs sit mid-loop (0.33 / 0.83), never on frame 0, so the seam
+    # doesn't pay for a coconut pop
+    COCO_TOP = 24.0       # fall ends at row 40, resting on the shore
+    frames = []
+
+    for f in range(n_frames):
+        u = f / max(1, n_frames)
+        grid = np.zeros((P_ROWS, P_COLS), dtype=bool)
+
+        # --- sun: disc + tips permanent, flare ends twinkle in staggered halves
+        q = int((u + _PALM_TWINKLE_PHASE) * 8) % 8
+        if q not in (0, 1):
+            grid[3, 0] = True
+            grid[3, 1] = True
+        if q not in (6, 7):
+            grid[3, 6] = True
+            grid[3, 7] = True
+        for r, cols in _PALM_SUN:
+            for c in cols:
+                grid[r, c] = True
+
+        # --- wind: top-down whip. Upper fronds (rows 13-18) lead the collar
+        #     (+ trunk top) by exactly ONE frame, splitting every 1-col gust
+        #     snap into two ~40 px half-steps instead of one ~75 px jolt. Each
+        #     row still moves as one rigid dx; collar row 22 and trunk top row
+        #     23 always share dx, so the waist joint cannot shear. The bend then
+        #     tapers monotonically -> trunk rows never spike.
+        u_hi = ((f + 1) % max(1, n_frames)) / max(1, n_frames)
+        wind_hi = math.sin(_PALM_WIND_PHASE + 2 * math.pi * _PALM_WIND_CYCLES * u_hi)
+        wind = math.sin(_PALM_WIND_PHASE + 2 * math.pi * _PALM_WIND_CYCLES * u)
+        dx_hi = int(round(wind_hi))
+        dx = int(round(wind))
+        for r, cols in _PALM_FRONDS:
+            dxr = dx_hi if r <= 18 else dx
+            for c in cols:
+                cc = c + dxr
+                if not (0 <= cc < P_COLS):         # tip slides out of frame
+                    continue
+                if cc in (0, P_COLS - 1) and c not in (0, P_COLS - 1):
+                    continue                        # never grow onto an edge the
+                                                    # source art keeps empty
+                grid[r, cc] = True
+        for r in _PALM_TRUNK:
+            grid[r, _palm_trunk_col(r, wind, dx)] = True
+        for r, c in _PALM_TRUNK_EXTRA:
+            grid[r, c] = True
+
+        # --- shore: the SOURCE sand bar, FULLY static. Nothing translates in
+        #     any of the three rows: any lateral scrolling pattern - however
+        #     slow - reads as flowing water. All life here is in-place
+        #     twinkle: one art gap flashing shut (light pooling in the grains)
+        #     and two lit grains briefly going dark, at desynchronised rates.
+        for c in _PALM_SHORE[0]:
+            grid[41, c] = True
+        for c in _PALM_SHORE[1]:
+            grid[42, c] = True
+        for c in _PALM_SHORE[2]:
+            grid[43, c] = True
+        for gr, gc, kp in _PALM_GLINTS:
+            if int(u * kp) % 2:                      # even K -> seam-exact
+                grid[gr, gc] = True
+        for gr, gc, kp in _PALM_GRAINS:
+            if int(u * kp) % 2:
+                grid[gr, gc] = False
+
+        # --- bird: two crossings per loop, ~0.8 col/frame, flapping every other
+        #     frame. Body row 10, wings row 9 (up) / row 11 (down): rows 8 and
+        #     12 are the reserved EMPTY lanes, so the bird keeps a full 1-px gap
+        #     to the sun (row 7) and to the crown (row 13) even on the diagonal,
+        #     with no dropping/merging logic needed
+        for k in (0, 1):
+            p = (u + 0.5 * k) % 1.0
+            if 0.10 <= p < 0.34:
+                t = (p - 0.10) / 0.24
+            elif 0.60 <= p < 0.84:
+                t = (p - 0.60) / 0.24
+            else:
+                continue
+            x = int(round(12 - t * 14))
+            if not (0 <= x < P_COLS):
+                continue
+            grid[10, x] = True
+            wing_row = 9 if (f // 2) % 2 == 0 else 11
+            for dxc in (-1, 1):
+                if 0 <= x + dxc < P_COLS:
+                    grid[wing_row, x + dxc] = True
+
+        # --- coconuts: TWO per loop (one left lane col 1, one right lane col 9)
+        #     with half-a-loop phase offset, COCO_FALLS runs each and life < 0.5,
+        #     so at most ONE 2-px coconut is ever on screen and it never idles;
+        #     skipped on rows where the leaning trunk comes within 1 col so it
+        #     can never glue itself onto the trunk
+        for i in range(N_COCO):
+            p = (u + _PALM_COCO_PHASE + 0.5 * i) % 1.0
+            if p >= COCO_LIFE:
+                continue
+            run = (p / COCO_LIFE * COCO_FALLS) % 1.0            # run in this window
+            y = COCO_TOP + run * (40.0 - COCO_TOP)
+            x = 1 if i == 0 else 9
+            yi = min(P_ROWS - 1, int(round(y)))
+            for yy in (yi, yi - 1):
+                if yy < COCO_TOP - 1 or yy >= P_ROWS:
+                    continue
+                if abs(x - _palm_trunk_col(yy, wind, dx)) <= 1:
+                    continue
+                grid[yy, x] = True
+
+        frames.append(grid.T)      # physical (H, W_PHYS) layout for flash/PNG
+    return frames
+
+
+# Effects authored for the badge held VERTICALLY: their artwork is drawn on a
+# 44-tall x 11-wide portrait canvas then transposed into the physical (H, W)
+# frame matrix (flash/PNG unchanged). GIF & terminal previews rotate them
+# upright (portrait=True).
+PORTRAIT_FX = {"palm", "heart-balloons", "pulse-portrait"}
+
+
 EFFECTS = {
     # Demoscene & Visuals
     "plasma":       (fx_plasma,       8, False, "Multi-sine interference plasma"),
@@ -2371,13 +3100,19 @@ EFFECTS = {
     "tunnel":       (fx_tunnel,       8, False, "90s demoscene XOR checkerboard wormhole"),
     "raypulse":     (fx_raypulse,     8, False, "Warp dashes streaming outward along 8 converging rays"),
     "flythrough":   (fx_flythrough,   8, False, "Rings sweep outward past you, eating the corridor walls behind them"),
+    "flythrough2":  (fx_flythrough2,  8, False, "gate-seated tunnel: hairline depth rings marching out of a portal"),
     "twister":      (fx_twister,      8, False, "Amiga 3D horizontal rotating twister bar"),
     "dna":          (fx_dna,          8, False, "3D rotating double helix with base rungs"),
-    "wave3d":       (fx_wave3d,       8, False, "3D perspective terrain waves converging to horizon"),
     "wave":          (fx_wave,        8, False, "Rolling surf: early-rising swells that roll out and break into fizz"),
     "wavecurl":    (fx_wavecurl,   8, False, "Breaking swell rises, curls and splashes a static shoreline"),
     "oscilloscope": (fx_oscilloscope, 8, False, "AM/FM synthesizer waveform with harmonic overtones"),
     "heartbeat":    (fx_heartbeat,    8, False, "Hospital ICU ECG cardiac monitor with pulsing heart"),
+    "pulse":        (fx_pulse,        8, False, "Pulsating centered heart sending ripples to all four edges"),
+    "pulse2":       (fx_pulse2,       8, False, "TEMP pulse variant: same ripple physics, improved heart seed"),
+    "pulse-portrait": (fx_pulse_portrait, 8, False,
+                       "Portrait pulse: heart-balloons' heart low on the strip, pulse's ripples climbing to the top"),
+    "heart-balloons": (fx_heart_balloons, 8, False,
+                       "Portrait: a big 3-stage heartbeat releases static heart balloons upward"),
     "lissajous":    (fx_lissajous,    8, False, "Parametric Lissajous knot with phosphor trail"),
     "metaballs":    (fx_metaballs,    8, False, "Liquid organic merging metaball blobs"),
     "cylon":        (fx_cylon,        8, False, "Battlestar / K.I.T.T. sweeping scanner eye"),
@@ -2402,6 +3137,8 @@ EFFECTS = {
     "splat":        (fx_splat,        8, False, "A fly rattles the wall, SPLAT, then its legs wiggle"),
     "moody":        (fx_moody,        8, False, "Cartoon face cycling smiles, frowns, surprise and goof"),
     "coffee":       (fx_coffee,       8, False, "Coffee break: googly mug steams, caffeinated vibration, contented sip"),
+    # Portrait (hold the badge vertically; previews render upright)
+    "palm":         (fx_palm,         8, False, "Sun over a swaying palm; bird crossing, a coconut dropping, still sand"),
     # Custom --text + Emoji Effects
     "sinescroll":   (fx_sinescroll,   8, True,  "Amiga sine-wave scrolling text + emoji banner"),
     "marquee":      (fx_marquee,      8, True,  "Smooth LED ticker with animated chase borders"),
@@ -2417,9 +3154,18 @@ EFFECTS = {
 # EXPORT, IN-PLACE TERMINAL SIMULATOR & USB FLASHING
 # ==============================================================================
 
-def save_spritesheet(frames, filename):
+def save_spritesheet(frames, filename, rotate_180=False):
+    """Spritesheet PNG = the bitmap the badge receives when flashing.
+
+    rotate_180=True writes every frame turned upside-down AND mirrored
+    (a 180-degree rotation is both axes reversed). FLASH-only concern:
+    --preview rendering and --gif export never see it, and the image geometry
+    (H rows) is unchanged either way.
+    """
     sheet = np.zeros((H, W_FRAME * len(frames)), dtype=np.uint8)
     for i, frame in enumerate(frames):
+        if rotate_180:
+            frame = frame[::-1, ::-1]
         sheet[:, i * W_FRAME : i * W_FRAME + W_PHYS] = frame.astype(np.uint8) * 255
     img = Image.fromarray(sheet, mode="L").convert("1")
     img.save(filename)
@@ -2427,15 +3173,20 @@ def save_spritesheet(frames, filename):
     print(f"[+] Saved {filename:<28} ({img.width}x{img.height}, {len(frames)} frames, {kb:.1f} KB payload)")
 
 
-def save_gif(frames, filename, fps=18):
+def save_gif(frames, filename, fps=18, portrait=False):
+    """Animated preview. portrait=True renders PORTRAIT_FX frames upright
+    (44 tall x 11 wide) instead of physically (11 x 44). GIF output is never
+    rotated -- --rotate-180 concerns the flashed PNG only."""
     scale = 8
     pil_frames = []
     for frame in frames:
-        rgb = np.zeros((H, W_PHYS, 3), dtype=np.uint8)
-        rgb[:, :, 0] = np.where(frame, 255, 28)
-        rgb[:, :, 1] = np.where(frame, 30, 4)
-        rgb[:, :, 2] = np.where(frame, 30, 4)
-        im = Image.fromarray(rgb, mode="RGB").resize((W_PHYS * scale, H * scale), Image.NEAREST)
+        grid = frame.T if portrait else frame
+        gh, gw = grid.shape
+        rgb = np.zeros((gh, gw, 3), dtype=np.uint8)
+        rgb[:, :, 0] = np.where(grid, 255, 28)
+        rgb[:, :, 1] = np.where(grid, 30, 4)
+        rgb[:, :, 2] = np.where(grid, 30, 4)
+        im = Image.fromarray(rgb, mode="RGB").resize((gw * scale, gh * scale), Image.NEAREST)
         pil_frames.append(im)
     pil_frames[0].save(
         filename,
@@ -2447,8 +3198,13 @@ def save_gif(frames, filename, fps=18):
     print(f"[+] Saved GIF preview: {filename}")
 
 
-def terminal_preview(name, frames, fps=18, loops=2):
+def terminal_preview(name, frames, fps=18, loops=2, portrait=False):
     """In-place, true-aspect-ratio Unicode half-block terminal simulator (exact 11 rows).
+
+    portrait=True renders PORTRAIT_FX frames upright (44 tall x 11 wide, i.e.
+    22 terminal rows x 11 chars) instead of the physical 11 tall x 44 wide --
+    the badge is held vertically for these effects. The preview always shows
+    the animation as authored -- --rotate-180 is flash-only.
 
     Interactive keys (when stdin is a TTY):
       SPACE  pause / resume on the current frame
@@ -2471,9 +3227,29 @@ def terminal_preview(name, frames, fps=18, loops=2):
     HIDE_CURSOR = "\033[?25l"
     SHOW_CURSOR = "\033[?25h"
 
-    term_rows = (H + 1) // 2   # 6 terminal rows represent 11 LED rows
-    box_height = term_rows + 2  # top border + 6 LED rows + bottom border
-    border = "+" + "-" * W_PHYS + "+"
+    # View grid: portrait effects are transposed so they stand upright.
+    def view(idx):
+        return frames[idx].T if portrait else frames[idx]
+
+    gh, gw = view(0).shape
+    term_rows = (gh + 1) // 2   # half-blocks: 2 terminal rows per LED row pair
+    box_height = term_rows + 2  # top border + LED rows + bottom border
+    border = "+" + "-" * gw + "+"
+
+    # Portrait previews are 24 lines tall (22 + borders): warn instead of
+    # silently scrolling away in a short terminal.
+    try:
+        term_size = os.get_terminal_size()
+        # lines == 0 happens on ptys without a real window size (e.g. `script`)
+        if term_size.lines and box_height + 2 > term_size.lines:
+            print(
+                f"[!] Preview needs {box_height + 2} terminal lines, this one has "
+                f"{term_size.lines} — [{name}] will scroll. Enlarge the terminal "
+                f"or use --gif for a rotatable preview.",
+                file=sys.stderr,
+            )
+    except OSError:
+        pass
 
     # Single-key reads need cbreak; fall back to the plain sleep loop if stdin
     # is not a real TTY (redirected input, no pause control possible).
@@ -2498,22 +3274,24 @@ def terminal_preview(name, frames, fps=18, loops=2):
     paused = False
     hint = ("SPACE pause · n/b step · q next effect · Ctrl+C cancel all"
             if can_keys else "Ctrl+C cancel all")
-    print(f"\n=== [{name}] ({len(frames)} frames @ {fps} FPS) — {hint} ===")
+    orientation = " · portrait, hold badge vertically" if portrait else ""
+    print(f"\n=== [{name}] ({len(frames)} frames @ {fps} FPS{orientation}) — {hint} ===")
     sys.stdout.write(HIDE_CURSOR + "\n" * box_height)
     sys.stdout.flush()
 
     def draw(idx):
         pause_tag = "  [PAUSED]" if paused else ""
         lines = [f"\033[{box_height}F{border}  {name} [{idx + 1}/{len(frames)}]{pause_tag}"]
-        for r in range(0, H, 2):
+        grid = view(idx)
+        for r in range(0, gh, 2):
             row_chars = []
-            is_last_odd_row = (r + 1) >= H
-            for c in range(W_PHYS):
-                top = frames[idx][r, c]
+            is_last_odd_row = (r + 1) >= gh
+            for c in range(gw):
+                top = grid[r, c]
                 if is_last_odd_row:
                     row_chars.append(f"{RESET}{RED_ON if top else RED_OFF}\u2580")
                 else:
-                    bot = frames[idx][r + 1, c]
+                    bot = grid[r + 1, c]
                     if top and bot:
                         row_chars.append(f"{RED_ON}\u2588")
                     elif top and not bot:
@@ -2647,9 +3425,15 @@ def main():
         help="Custom text/emojis for [TEXT] effects. Each effect has its own sensible length budget (see --list); text that overshoots is trimmed with a notice, never rejected",
     )
     parser.add_argument("--outdir", default="out_badge", help="Output folder (default: out_badge)")
-    parser.add_argument("--preview", action="store_true", help="In-place red-LED simulator in terminal")
+    parser.add_argument("--preview", action="store_true",
+                        help="In-place red-LED simulator in terminal (portrait effects are drawn upright, badge held vertically)")
     parser.add_argument("--fps", type=int, default=18, help="FPS for --preview and --gif (default: 18)")
     parser.add_argument("--gif", action="store_true", help="Export scaled red-LED animated .gif files")
+    parser.add_argument("--rotate-180", action="store_true",
+                        help="Toggle: flash every animation rotated by 180 degrees (both axes of "
+                             "the spritesheet PNG reversed: upside-down and mirrored). Off by "
+                             "default for every effect. Only the --flash path consumes that PNG "
+                             "- --preview and --gif are always as authored")
     parser.add_argument("--flash", action="store_true", help="Flash directly to badge over USB")
     parser.add_argument("--speed", type=int, choices=range(1, 9), help="Override badge playback speed (1-8)")
     parser.add_argument("--python", default=DEFAULT_PYTHON, help="Path to venv python binary")
@@ -2670,7 +3454,11 @@ def main():
         print(f"Available demoscene, retro & text effects ({len(EFFECTS)}):\n")
         for key, (_, spd, supports_text, desc) in EFFECTS.items():
             tag = "[TEXT]" if supports_text else "      "
-            print(f"  {key:<13} {tag} (speed {spd}) — {desc}")
+            pro = "  [portrait]" if key in PORTRAIT_FX else ""
+            print(f"  {key:<13} {tag} (speed {spd}) — {desc}{pro}")
+        print("\nPortrait effects — badge held VERTICALLY, drawn 11 wide x 44 tall;")
+        print("--preview and --gif rotate them upright (flash layout is unchanged):\n")
+        print("  " + ", ".join(sorted(PORTRAIT_FX)))
         print("\nPer-effect --text budgets (rendered px, Emoji-aware):\n")
         print("  marquee/sinescroll  220px ~ 36 chars  (ticker: one lap per loop)")
         print("  typewriter           76px ~ 12 chars  (full line fits the hold)")
@@ -2685,6 +3473,7 @@ def main():
         print("  led_badge.py flythrough fire fireworks --preview")
         print("  led_badge.py marquee typewriter bounce splitflap sparkle --text '38C3 🚀' --preview")
         print("  led_badge.py flythrough twister typewriter glitch --text '38C3 💀' --playlist --flash")
+        print("  led_badge.py palm --preview --fps 15     # portrait: rotate the badge 90°")
         return
 
     selected = list(EFFECTS.keys()) if "all" in args.effects else args.effects
@@ -2736,16 +3525,18 @@ def main():
         fn, default_speed, _, _ = EFFECTS[name]
         frames = fn(frames_per_effect, text=clamp_text_for_effect(name, args.text))
 
+        is_portrait = name in PORTRAIT_FX
         if args.preview and not args.playlist:
-            terminal_preview(name, frames, fps=args.fps)
+            terminal_preview(name, frames, fps=args.fps, portrait=is_portrait)
 
         if args.playlist:
             playlist_frames.extend(frames)
         else:
             png_path = os.path.join(args.outdir, f"{name}.png")
-            save_spritesheet(frames, png_path)
+            save_spritesheet(frames, png_path, rotate_180=args.rotate_180)
             if args.gif:
-                save_gif(frames, os.path.join(args.outdir, f"{name}.gif"), fps=args.fps)
+                save_gif(frames, os.path.join(args.outdir, f"{name}.gif"), fps=args.fps,
+                         portrait=is_portrait)
             generated_pngs.append(png_path)
             generated_speeds.append(args.speed if args.speed is not None else default_speed)
 
@@ -2757,12 +3548,25 @@ def main():
                 f"badge flash budget. Re-run with --flash to auto-budget, or pass --frames N.",
                 file=sys.stderr,
             )
+        # A playlist is rendered upright only when EVERY effect in it is
+        # portrait; mixed playlists fall back to the physical layout.
+        nv = sum(1 for n in selected if n in PORTRAIT_FX)
+        playlist_portrait = bool(nv) and nv == len(selected)
+        if nv and not playlist_portrait:
+            print(
+                f"[!] playlist mixes {nv} portrait effect(s) with landscape ones — "
+                f"preview/GIF keep the physical layout (turn the badge for the "
+                f"portrait parts). Pure portrait / pure landscape playlists render upright.",
+                file=sys.stderr,
+            )
         if args.preview:
-            terminal_preview("playlist", playlist_frames, fps=args.fps, loops=1)
+            terminal_preview("playlist", playlist_frames, fps=args.fps, loops=1,
+                              portrait=playlist_portrait)
         png_path = os.path.join(args.outdir, "playlist.png")
-        save_spritesheet(playlist_frames, png_path)
+        save_spritesheet(playlist_frames, png_path, rotate_180=args.rotate_180)
         if args.gif:
-            save_gif(playlist_frames, os.path.join(args.outdir, "playlist.gif"), fps=args.fps)
+            save_gif(playlist_frames, os.path.join(args.outdir, "playlist.gif"), fps=args.fps,
+                     portrait=playlist_portrait)
         generated_pngs = [png_path]
         generated_speeds = [args.speed if args.speed is not None else 8]
 
