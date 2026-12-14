@@ -204,20 +204,21 @@ def fit_text(msg, max_width):
 #   tickers (marquee/sinescroll)  -> one lap per loop; length sets scroll speed,
 #                                    >5 panels scrolls too fast to read at speed 8
 #   terminal line (typewriter)    -> the whole line must be readable in the hold
-#   centered boards (splitflap, sparkle, glitch) -> only CROP as a sanity cap:
-#                                    below it their own code centers text that
-#                                    fits the panel and scrolls (blit_tiled)
-#                                    text that doesn't, so --text is never
-#                                    silently cut off mid-word on the panel
+#   centered boards (splitflap, sparkle, glitch) -> STRICT screen-width caps:
+#                                    whatever fits shows in full, centered;
+#                                    over-width input is cut BEFORE drawing, so
+#                                    there is no ticker and no half-visible tail
+#                                    ever (user review: "otherwise text won't be
+#                                    visible in the end")
 #   bounce has no cap: its envelope animation wraps text of any width (its own
 #        wide-mode), so nothing is ever cut there either
 TEXT_PX_LIMITS = {
     "marquee":     5 * W_PHYS,          # 220px ~ 36 ASCII chars
     "sinescroll":  5 * W_PHYS,          # 220px ~ 36 ASCII chars
     "typewriter":  2 * (W_PHYS - 6),    # 76px = two terminal screens ~ 12 chars
-    "splitflap":   5 * W_PHYS,          # scrolls above 44px; 220px speed sanity cap
-    "sparkle":     5 * W_PHYS,          # marquee band above 44px; 220px cap
-    "glitch":      5 * W_PHYS,          # scrolls torn above 44px; 220px cap
+    "splitflap":   W_PHYS,              # strictly screen width (44px), no ticker
+    "sparkle":     W_PHYS - 2,          # 42px: full message visible + halo margin
+    "glitch":      W_PHYS,              # full-bleed reveal, never scrolls
 }
 
 
@@ -243,6 +244,9 @@ def text_fit_verdict(name, text):
     limit = TEXT_PX_LIMITS.get(name)
     if limit is not None and width > limit:
         return f"cropped>{limit}px"
+    if name == "bounce" and width > W_PHYS - 2:
+        # bounces own fit_text cap (richer per-effect message), not in the dict
+        return f"cropped>{W_PHYS - 2}px"
     if name in TICKER_FX:
         return "scrolls"
     if name == "typewriter":
@@ -339,24 +343,12 @@ def clamp_text_for_effect(name, text):
                 cropped = words
         full_w = render_pixel_text(text).shape[1]
         print(
-            f"[!] --text renders {full_w}px but {name} stops scrolling at {limit}px; "
-            f"showing {cropped!r} there — split it across two badges.",
+            f"[!] --text renders {full_w}px but {name} shows at most {limit}px "
+            f"on screen; showing {cropped!r} there - marquee/sinescroll take "
+            f"long banners.",
             file=sys.stderr,
         )
     return cropped
-
-
-def blit_tiled(grid, bmp, dst_row, frame_idx, n_frames):
-    """Scroll bmp horizontally into grid[dst_row:], wrapping modulo its width.
-
-    Tiles (rather than panning once end-to-end), so the animation loops without
-    a visible jump when the text is wider than the 44 LED panel.
-    """
-    bh, bw = bmp.shape
-    scroll = int(round((frame_idx / max(1, n_frames)) * bw))
-    for col in range(W_PHYS):
-        src = (scroll + col) % bw
-        grid[dst_row : dst_row + bh, col] = bmp[:, src]
 
 
 def draw_line(grid, x0, y0, x1, y1):
@@ -2796,19 +2788,23 @@ def fx_bounce(n_frames, text=None, **_):
     Two travel modes, chosen by how wide the logo is: a compact logo bounces
     off the panel walls (classic DVD behaviour), while a logo that covers more
     than half the panel wraps around the edges instead — otherwise it would be
-    trapped with only a few pixels of travel and appear frozen. An over-panel
-    logo is padded with word spacing so the wrap seam doesn't glue words and
-    never cropped: the envelope animation is exactly what carries text of any
-    width (text fits by wrapping, not by truncation).
+    trapped with only a few pixels of travel and appear frozen. Text is
+    fitted to 42px of panel room: too long and it reads as a glitchy smear
+    across the movement (user review), so it is cut BEFORE rendering - the
+    envelope motion only ever carries a logo it can actually show.
     """
     msg = text if text else "38C3 🚀"
-    bmp = render_pixel_text(msg)
+    bmp, cropped = fit_text(msg, W_PHYS - 2)
+    if cropped != msg:
+        print(
+            f"[!] --text renders {render_pixel_text(msg).shape[1]}px wide but 'bounce' only has "
+            f"{W_PHYS - 2}px of room on the {W_PHYS}px panel; showing {cropped!r} instead - "
+            f"use marquee/sinescroll for long banners.",
+            file=sys.stderr,
+        )
     bh, bw = bmp.shape
     max_y = max(1, H - bh)
     wrap = bw > W_PHYS // 2
-    if wrap and bw > W_PHYS:
-        bmp = render_pixel_text(msg.rstrip() + "    ")
-        bh, bw = bmp.shape
     max_x = (W_PHYS - 1) if wrap else max(1, W_PHYS - bw)
     # Sweeps per loop: integers only, so the loop seam lines up exactly. Chosen
     # so the logo changes position roughly every frame instead of next to never.
@@ -2827,12 +2823,7 @@ def fx_bounce(n_frames, text=None, **_):
         y0 = int(round(tri(u * Y_SWEEPS) * max_y))
 
         grid = np.zeros((H, W_PHYS), dtype=bool)
-        if wrap and bw > W_PHYS:
-            # overflow: window the tiled logo through the panel so every column
-            # shows the right modulo cell (works for any width > 44)
-            for c in range(W_PHYS):
-                grid[y0 : y0 + bh, c] = bmp[:, (c - x0) % bw]
-        elif wrap:
+        if wrap:
             # <= panel wide: nudge each logo column into place; the sub-panel
             # gap rolls around with it (the classic floating-object look)
             for j in range(bw):
@@ -2851,10 +2842,6 @@ def fx_splitflap(n_frames, text=None, **_):
     """[TEXT] Airport departure-board / password-cracker glyph lock-in."""
     rng = random.Random(3838)
     raw = expand_shortcodes(text if text else "38C3 👾")
-    if render_pixel_text(raw).shape[1] > W_PHYS:
-        # over panel width: scroll the board (blit_tiled below) — pad so the
-        # wrap seam carries word spacing instead of gluing 'geht' to 'was'
-        raw = raw.rstrip() + "    "
     chars = list(raw) if raw else ["3", "8", "C", "3"]
     pool = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#$%&*@"
     lock_end = int(n_frames * 0.65)
@@ -2876,7 +2863,12 @@ def fx_splitflap(n_frames, text=None, **_):
             c0 = (W_PHYS - bw) // 2
             grid[2 : 2 + bh, c0 : c0 + bw] = bmp
         else:
-            blit_tiled(grid, bmp, 2, f, n_frames)
+            # only reachable outside --text (which clamps to screen width):
+            # centre-crop the overflow - a departure board shows its content,
+            # it never ticks sideways
+            start = max(0, (bw - W_PHYS) // 2)
+            dw = min(bw - start, W_PHYS)
+            grid[2 : 2 + bh, 0 : dw] = bmp[:, start:start + dw]
 
         if f < lock_end and f % 2 == 0:
             grid[5, ::2] = False
@@ -2889,36 +2881,45 @@ def fx_sparkle(n_frames, text=None, **_):
     rng = random.Random(909)
     msg = text if text else "38C3 ⭐"
     bmp = render_pixel_text(msg)
-    if bmp.shape[1] > W_PHYS:
-        # too wide to keep centered: marquee the band (blit_tiled below), with
-        # word spacing across the wrap seam
-        bmp = render_pixel_text(msg.rstrip() + "    ")
     bh, bw = bmp.shape
 
+    # sparkle boost (user review): more stars, slightly longer duty - a star
+    # now glows ~1/3 of its cycle instead of 1/4
     stars = [
         (rng.randint(0, W_PHYS - 1), rng.randint(0, H - 1), rng.random(), rng.choice([2, 3, 4]))
-        for _ in range(26)
+        for _ in range(36)
     ]
     frames = []
     for f in range(n_frames):
         u = f / n_frames
         grid = np.zeros((H, W_PHYS), dtype=bool)
-        for sx, sy, p0, cycles in stars:
-            phase = (u * cycles + p0) % 1.0
-            if phase < 0.25:
-                grid[sy, sx] = True
-                if phase < 0.08:
-                    for dr, dc in ((-1, 0), (1, 0), (0, -1), (0, 1)):
-                        if 0 <= sy + dr < H and 0 <= sx + dc < W_PHYS:
-                            grid[sy + dr, sx + dc] = True
 
+        # banner first - stars are then allowed ONLY into dark cells, so the
+        # message can never be obscured however many stars land in its band
+        # (that also fixes the old halo-clear, which wiped almost every star)
         if bw <= W_PHYS:
             c0 = (W_PHYS - bw) // 2
-            grid[max(0, 1) : min(H, 3 + bh), max(0, c0 - 1) : min(W_PHYS, c0 + bw + 1)] = False
             grid[2 : 2 + bh, c0 : c0 + bw] = bmp
         else:
-            grid[1 : 3 + bh, :] = False
-            blit_tiled(grid, bmp, 2, f, n_frames)
+            # only reachable outside --text (clamped to 42px): centre-crop so
+            # the still-visible part sits centered; never a scrolling band
+            start = max(0, (bw - W_PHYS) // 2)
+            dw = min(bw - start, W_PHYS)
+            grid[2 : 2 + bh, 0 : dw] = bmp[:, start:start + dw]
+
+        # sparkle boost (user review): 36 stars at ~1/3 duty, cross-glow 1/10 -
+        # every glowing cell refuses to overwrite the lit banner cells
+        for sx, sy, p0, cycles in stars:
+            phase = (u * cycles + p0) % 1.0
+            if phase >= 0.32:
+                continue
+            if not grid[sy, sx]:
+                grid[sy, sx] = True
+            if phase < 0.10:
+                for dr, dc in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                    r2, c2 = sy + dr, sx + dc
+                    if 0 <= r2 < H and 0 <= c2 < W_PHYS and not grid[r2, c2]:
+                        grid[r2, c2] = True
 
         frames.append(grid)
     return frames
@@ -2928,11 +2929,6 @@ def fx_glitch(n_frames, text=None, **_):
     """[TEXT] Cyberpunk static burst + scanline tearing + centered reveal."""
     rng = random.Random(3838)
     label = render_pixel_text(text if text else "38C3 💀")
-    if label.shape[1] > W_PHYS:
-        # too wide for the centered reveal: scroll it under the tear (and pad
-        # the wrap seam) — narrower than that keeps the full-bleed impact
-        label = render_pixel_text(
-            (text if text else "38C3 💀").rstrip() + "    ")
     lh, lw = label.shape
     frames = []
 
@@ -2944,7 +2940,11 @@ def fx_glitch(n_frames, text=None, **_):
             c0 = (W_PHYS - lw) // 2
             base[r0 : r0 + lh, c0 : c0 + lw] = label
         else:
-            blit_tiled(base, label, r0, f, n_frames)
+            # only reachable outside --text (clamped to screen width): reveal
+            # a centre-crop - the tear plays over the real label, not a ticker
+            start = max(0, (lw - W_PHYS) // 2)
+            dw = min(lw - start, W_PHYS)
+            base[r0 : r0 + lh, 0 : dw] = label[:, start:start + dw]
 
         u = u_loop * 3.0
         phase = u - int(u)
