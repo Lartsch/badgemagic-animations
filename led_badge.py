@@ -29,7 +29,6 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_PYTHON = os.path.join(REPO_ROOT, "venv", "bin", "python")
 DEFAULT_FLASHER = os.path.join(REPO_ROOT, "led-name-badge-ls32", "led-badge-11x44.py")
 
-
 # ==============================================================================
 # CRISP 5x7 PIXEL BITMAP FONT + 7x7 PIXEL EMOJIS / ICONS
 # ==============================================================================
@@ -153,12 +152,10 @@ SHORTCODES = {
     ":bug:":     "🐛",
 }
 
-
 def expand_shortcodes(text):
     for code, emoji in SHORTCODES.items():
         text = text.replace(code, emoji)
     return text.replace("\ufe0f", "")
-
 
 def render_pixel_text(text):
     """Renders 5x7 ASCII text mixed with 7x7 pixel emojis/shortcodes into (7, W) bool array."""
@@ -182,7 +179,6 @@ def render_pixel_text(text):
         cols.pop()
     return np.array(cols, dtype=bool).T
 
-
 def fit_text(msg, max_width):
     """Longest prefix of msg whose bitmap fits max_width columns.
 
@@ -197,7 +193,6 @@ def fit_text(msg, max_width):
     while cut > 0 and render_pixel_text(msg[:cut]).shape[1] > max_width:
         cut -= 1
     return render_pixel_text(msg[:cut]), msg[:cut]
-
 
 # Per-effect --text budgets in RENDERED PIXELS (emoji-aware; characters would
 # lie: a 7x7 emoji draws 8px wide, an ASCII glyph 6px). Rationale per class:
@@ -227,7 +222,6 @@ TEXT_PX_LIMITS = {
     "glitch":      W_PHYS,              # full-bleed reveal, never scrolls
 }
 
-
 TICKER_FX = {"marquee", "sinescroll"}      # built to scroll: verdict never crops
 
 # Readability floors for the preflight rate checks, calibrated against what
@@ -236,7 +230,6 @@ TICKER_FX = {"marquee", "sinescroll"}      # built to scroll: verdict never crop
 # frame counts. Above these a human reviewer starts calling it strobing/flicker.
 SCROLL_STROBE_PX = 3.0                     # px per frame that a lap may take
 TYPE_FLICKER_GLYPH = 0.75                  # glyphs per frame typing/lock-in
-
 
 def text_fit_verdict(name, text):
     """How `name` will present `text`: centered/scrolls/wraps/typed or cropped.
@@ -264,7 +257,6 @@ def text_fit_verdict(name, text):
     if width <= W_PHYS:                # full-bleed: fits but touches the border
         return "border-hug"
     return "scrolls"
-
 
 def preflight_text(names, text, n_frames):
     """One stderr block: what each effect will do with --text at THIS length.
@@ -325,7 +317,6 @@ def preflight_text(names, text, n_frames):
                     file=sys.stderr,
                 )
 
-
 def clamp_text_for_effect(name, text):
     """Apply `text`'s per-effect scroll budget (None passes through).
 
@@ -356,7 +347,6 @@ def clamp_text_for_effect(name, text):
         )
     return cropped
 
-
 def draw_line(grid, x0, y0, x1, y1):
     """Bresenham line segment clipped to (H, W_PHYS)."""
     x0, y0, x1, y1 = int(round(x0)), int(round(y0)), int(round(x1)), int(round(y1))
@@ -378,7 +368,6 @@ def draw_line(grid, x0, y0, x1, y1):
             err += dx
             y0 += sy
 
-
 # ==============================================================================
 # 36 DEMOSCENE, RETRO & CUSTOM-TEXT GENERATORS
 # ==============================================================================
@@ -394,7 +383,6 @@ def fx_plasma(n_frames, **_):
         v3 = np.sin(np.hypot(x - 22 + 10 * np.cos(t), y - 5 + 3 * np.sin(t)) * 0.45 - t * 2)
         frames.append((v1 + v2 + v3) > 0.6)
     return frames
-
 
 def fx_fire(n_frames, **_):
     """Licking S-curved flame tongues with glowing ember bed & rising sparks."""
@@ -462,7 +450,6 @@ def fx_fire(n_frames, **_):
         frames.append(grid)
     return frames
 
-
 def fx_matrix(n_frames, **_):
     """Periodic digital rain with shimmering trails (100% seamless)."""
     rng = random.Random(38)
@@ -489,7 +476,6 @@ def fx_matrix(n_frames, **_):
         frames.append(grid)
     return frames
 
-
 def fx_starfield(n_frames, **_):
     """3D perspective warp starfield with periodic depth (100% seamless)."""
     rng = random.Random(42)
@@ -514,7 +500,6 @@ def fx_starfield(n_frames, **_):
                         grid[sy, trail_x] = True
         frames.append(grid)
     return frames
-
 
 def fx_warp(n_frames, **_):
     """Hyperspace vector speed-lines with periodic ray phases (100% seamless)."""
@@ -544,7 +529,6 @@ def fx_warp(n_frames, **_):
         frames.append(grid)
     return frames
 
-
 def fx_tunnel(n_frames, **_):
     """Seamless zooming & swaying XOR demoscene wormhole (tuned for 44x11)."""
     y, x = np.mgrid[0:H, 0:W_PHYS]
@@ -561,7 +545,6 @@ def fx_tunnel(n_frames, **_):
         v = np.floor((angle / math.pi) * 4.0 + math.sin(t) * 1.5).astype(int)
         frames.append(((u ^ v) & 1) == 1)
     return frames
-
 
 def fx_flythrough(n_frames, **_):
     """Occlusion-order fly-through: contour rings born at the portal edge sweep
@@ -827,7 +810,6 @@ def fx_flythrough2(n_frames, **_):
         frames.append(g | mark)
     return frames
 
-
 def fx_raypulse(n_frames, **_):
     """Eight warp rays firing dashes outward from a dark vanishing point.
 
@@ -866,7 +848,6 @@ def fx_raypulse(n_frames, **_):
         frames.append(grid)
     return frames
 
-
 def fx_twister(n_frames, **_):
     """Classic Amiga 3D horizontal rotating twister bar (spans full 11 rows)."""
     frames = []
@@ -898,7 +879,6 @@ def fx_twister(n_frames, **_):
         frames.append(grid)
     return frames
 
-
 def fx_dna(n_frames, **_):
     """3D rotating double helix spanning all 11 rows with animated base rungs."""
     frames = []
@@ -927,7 +907,6 @@ def fx_dna(n_frames, **_):
                     grid[ry + 1, x] = True
         frames.append(grid)
     return frames
-
 
 def fx_wave(n_frames, **_):
     """Rolling surf: rippling swell surface travels left to right, rises earlier
@@ -975,7 +954,6 @@ def fx_wave(n_frames, **_):
         frames.append(grid)
     return frames
 
-
 def fx_wavecurl(n, **_):
     fr = []
     for f in range(n):
@@ -1011,7 +989,6 @@ def fx_wavecurl(n, **_):
         fr.append(g)
     return fr
 
-
 def fx_oscilloscope(n_frames, **_):
     """AM/FM modulated synthesizer waveform with harmonic overtones."""
     frames = []
@@ -1036,7 +1013,6 @@ def fx_oscilloscope(n_frames, **_):
             prev_y = py
         frames.append(grid)
     return frames
-
 
 def fx_heartbeat(n_frames, **_):
     """Hospital ICU ECG cardiac monitor with sweeping erase gap & pulsing heart."""
@@ -1088,7 +1064,6 @@ def fx_heartbeat(n_frames, **_):
         frames.append(grid)
     return frames
 
-
 # The improved heart: rounded lobe shoulders over a 2-row cleft, closed waist,
 # 9-7-5-3-1 V-tip. One definition, used by heart-balloons (art + balloon
 # stencil) and by pulse's ripple field / pulse2's heartbeat.
@@ -1096,7 +1071,6 @@ IMPROVED_HEART = (".##...##.",     # rounded shoulders over a 3-wide cleft
                   "####.####",     # lobes flare out, cleft pins to 1 col
                   "#########",     # waist closes
                   ".#######.", "..#####..", "...###...", "....#....")
-
 
 def _pulse_frames(n_frames, heart_top, peak, stages, rings, head, **_):
     """Shared pulse renderer: a small beating heart at a chosen anchor row
@@ -1184,7 +1158,6 @@ def _pulse_frames(n_frames, heart_top, peak, stages, rings, head, **_):
         frames.append(grid)
     return frames
 
-
 def fx_heart_balloons(n_frames, **_):
     """[PORTRAIT] Source heart low on the vertical strip, pulsing through
     THREE stages (TINY -> SMALL -> BIG), releasing HEART BALLOONS that float
@@ -1256,7 +1229,6 @@ def fx_heart_balloons(n_frames, **_):
         frames.append(grid.T)      # physical (H, W_PHYS) layout for flash/PNG
     return frames
 
-
 # classic 2-stage pulse beat: SMALL stands in for the expanded window
 _PULSE_STAGES = ((0.15, "TINY", 2), (0.32, "SMALL", 1),
                  (0.48, "TINY", 2), (0.65, "SMALL", 1), (1.0, "TINY", 2))
@@ -1264,7 +1236,6 @@ _PULSE_STAGES = ((0.15, "TINY", 2), (0.32, "SMALL", 1),
 _HB_STAGES = ((0.08, "TINY", 2), (0.15, "SMALL", 1), (0.32, "BIG", 0),
               (0.48, "SMALL", 1), (0.65, "BIG", 0), (0.72, "SMALL", 1),
               (1.0, "TINY", 2))
-
 
 def fx_pulse(n_frames, **_):
     """Pulsating CENTERED heart: rows 2-8, equal room above and below.
@@ -1277,7 +1248,6 @@ def fx_pulse(n_frames, **_):
                                ".#######.", "..#####..", "...###...", "....#...."),
                          stages=_PULSE_STAGES, rings=10, head=1.5)
 
-
 def fx_pulse2(n_frames, **_):
     """TEMPORARY variant of pulse: pulse's ripple physics, but shaped as
     close to heart-balloons as the landscape geometry allows - the seeded
@@ -1287,7 +1257,6 @@ def fx_pulse2(n_frames, **_):
     wins and the other disappears."""
     return _pulse_frames(n_frames, heart_top=4, peak=IMPROVED_HEART,
                          stages=_HB_STAGES, rings=8, head=0.9)
-
 
 def fx_pulse_portrait(n_frames, **_):
     """[PORTRAIT] heart-balloons' 3-stage heart, CENTRED (rows 18..24, col 5),
@@ -1408,7 +1377,6 @@ def fx_pulse_portrait(n_frames, **_):
         frames.append(grid.T)      # physical (H, W_PHYS) layout for flash/PNG
     return frames
 
-
 def fx_lissajous(n_frames, **_):
     """Parametric Lissajous figure-8/knot with seamless phosphor trail."""
     TRAIL_LEN = 28
@@ -1435,7 +1403,6 @@ def fx_lissajous(n_frames, **_):
         frames.append(grid)
     return frames
 
-
 def fx_metaballs(n_frames, **_):
     """Liquid organic metaball blobs (100% periodic seamless frequencies)."""
     y, x = np.mgrid[0:H, 0:W_PHYS]
@@ -1453,7 +1420,6 @@ def fx_metaballs(n_frames, **_):
             field += r2 / ((x - bx) ** 2 + ((y - by) * 1.55) ** 2 + 0.5)
         frames.append(field > 1.05)
     return frames
-
 
 def fx_cylon(n_frames, **_):
     """Battlestar Galactica / K.I.T.T. sweeping scanner eye (seamless)."""
@@ -1482,7 +1448,6 @@ def fx_cylon(n_frames, **_):
             frames.append(grid)
     return frames
 
-
 def fx_rasterbars(n_frames, **_):
     """Classic C64 / Amiga overlapping horizontal copper raster bars."""
     y = np.arange(H)[:, None]
@@ -1499,7 +1464,6 @@ def fx_rasterbars(n_frames, **_):
             grid |= core | glow
         frames.append(grid)
     return frames
-
 
 def fx_equalizer(n_frames, **_):
     """22-band spectrum with meter ballistics:
@@ -1615,7 +1579,6 @@ def fx_radar(n_frames, **_):
         frames.append(grid)
     return frames
 
-
 def fx_newton(n_frames, **_):
     """5-ball Newton's Cradle pendulum simulation (100% seamless)."""
     pivots = [13, 17, 21, 25, 29]
@@ -1645,7 +1608,6 @@ def fx_newton(n_frames, **_):
 
         frames.append(grid)
     return frames
-
 
 def fx_raindrops(n_frames, **_):
     """Ripples with the causal DROP: every cycle a single LED accelerates down
@@ -1692,7 +1654,6 @@ def fx_raindrops(n_frames, **_):
                     grid[yi, xi] = True                 # drop still dimpling
         frames.append(grid)
     return frames
-
 
 def fx_fireworks(n_frames, **_):
     """Staggered rockets shooting up with tails & blooming into radial starbursts."""
@@ -1761,7 +1722,6 @@ def fx_fireworks(n_frames, **_):
 
         frames.append(grid)
     return frames
-
 
 def fx_pacman(n_frames, **_):
     """Arcade Pac-Man eating pellets, grabbing power pellet, and chasing ghost."""
@@ -1840,7 +1800,6 @@ def fx_pacman(n_frames, **_):
         frames.append(grid)
     return frames
 
-
 def fx_breakout(n_frames, **_):
     """Autonomous Atari Breakout with destructible bricks and AI paddle."""
     def reset_bricks():
@@ -1893,7 +1852,6 @@ def fx_breakout(n_frames, **_):
         grid[max(0, min(H - 1, int(round(by)))), max(0, min(W_PHYS - 1, int(round(bx))))] = True
         frames.append(grid)
     return frames
-
 
 def fx_pong(n_frames, **_):
     """Autonomous retro Pong rally with predictive AI paddles."""
@@ -1952,7 +1910,6 @@ def fx_pong(n_frames, **_):
         frames.append(grid)
     return frames
 
-
 def fx_snake(n_frames, **_):
     """Autonomous Nokia-style AI Snake hunting food pellets."""
     rng = random.Random(55)
@@ -2004,7 +1961,6 @@ def fx_snake(n_frames, **_):
             grid[food[0], food[1]] = True
         frames.append(grid)
     return frames
-
 
 def fx_invaders(n_frames, **_):
     """Space Invaders marching formation & bottom laser defense."""
@@ -2084,7 +2040,6 @@ def fx_invaders(n_frames, **_):
         frames.append(grid)
     return frames
 
-
 def fx_life(n_frames, **_):
     """Conway's Game of Life with period-2 oscillator detection & glider injection."""
     rng = np.random.default_rng(1337)
@@ -2113,7 +2068,6 @@ def fx_life(n_frames, **_):
                 next_grid[r0 : r0 + 3, c0 : c0 + 3] |= glider
         prev2, prev1, grid = prev1, grid, next_grid
     return frames
-
 
 def fx_boids(n_frames, **_):
     """Toroidal flocking boids simulation with 1px motion wake trails."""
@@ -2159,7 +2113,6 @@ def fx_boids(n_frames, **_):
                 grid[int(prev_y) % H, int(prev_x) % W_PHYS] = True
         frames.append(grid)
     return frames
-
 
 def fx_rain(n_frames, **_):
     """Side-view downpour: fat 3-row cloud deck, 1px slanted drops falling to
@@ -2226,7 +2179,6 @@ def fx_rain(n_frames, **_):
                 grid[r, (root + co) % W_PHYS] = True
         frames.append(grid)
     return frames
-
 
 def fx_coffee(n_frames, **_):
     """Coffee break: googly-eyed mug steams, then a full-caffeine VIBRATION
@@ -2320,7 +2272,6 @@ def fx_coffee(n_frames, **_):
         frames.append(g)
     return frames
 
-
 def fx_signal(n_frames, **_):
     """Slim transmission tower: narrow lattice mast (nearly parallel legs),
     blinking beacon, expanding elliptical wave arcs passing BEHIND it."""
@@ -2382,7 +2333,6 @@ def fx_signal(n_frames, **_):
 def _frac(t):
     return t - math.floor(t)
 
-
 def outline(g, cx, cy, rx, ry):
     prev = None
     for i in range(129):
@@ -2393,10 +2343,7 @@ def outline(g, cx, cy, rx, ry):
             draw_line(g, prev[0], prev[1], x, y)               # stroke, not dotted path
         prev = (x, y)
 
-
-
 # ---------------------------------------------------------------- gum
-
 
 def fx_gum(n, **_):
     """Face inflates a HUGE gum bubble, the FACE strains (shiver), the bubble
@@ -2468,10 +2415,8 @@ def fx_gum(n, **_):
         frames.append(g)
     return frames
 
-
 def rx_of(p):
     return 0.0
-
 
 # ---------------------------------------------------------------- boing
 def fx_boing(n, **_):
@@ -2516,7 +2461,6 @@ def fx_boing(n, **_):
             draw_line(g, x - 3, ground + 2, x + 3, ground + 2)
         frames.append(g)
     return frames
-
 
 # ---------------------------------------------------------------- splat
 def fx_splat(n, **_):
@@ -2611,7 +2555,6 @@ def fx_splat(n, **_):
         frames.append(g)
     return frames
 
-
 # ---------------------------------------------------------------- moody
 def fx_moody(n, **_):
     """Calm portrait face: narrow oval head, eyes close-set, expressions kept
@@ -2696,7 +2639,6 @@ def fx_moody(n, **_):
         frames.append(g)
     return frames
 
-
 def fx_sinescroll(n_frames, text=None, **_):
     """[TEXT] Amiga-style vertical sine-wave scrolling text + emoji banner."""
     msg = text if text else "38C3 🚀 HACK THE PLANET 👾 "
@@ -2718,7 +2660,6 @@ def fx_sinescroll(n_frames, text=None, **_):
                     grid[dst_r, col] = True
         frames.append(grid)
     return frames
-
 
 def fx_marquee(n_frames, text=None, **_):
     """[TEXT] Smooth horizontal LED ticker with animated top/bottom chase rails."""
@@ -2743,7 +2684,6 @@ def fx_marquee(n_frames, text=None, **_):
             grid[2 : 2 + bh, col] = banner[:, src_col]
         frames.append(grid)
     return frames
-
 
 def fx_typewriter(n_frames, text=None, **_):
     """[TEXT] Hacker terminal typewriter with blinking cursor & scanline wipe."""
@@ -2786,7 +2726,6 @@ def fx_typewriter(n_frames, text=None, **_):
 
         frames.append(grid)
     return frames
-
 
 def fx_bounce(n_frames, text=None, **_):
     """[TEXT] Bouncing logo/emoji with corner flash.
@@ -2843,7 +2782,6 @@ def fx_bounce(n_frames, text=None, **_):
         frames.append(grid)
     return frames
 
-
 def fx_splitflap(n_frames, text=None, **_):
     """[TEXT] Airport departure-board / password-cracker glyph lock-in."""
     rng = random.Random(3838)
@@ -2880,7 +2818,6 @@ def fx_splitflap(n_frames, text=None, **_):
             grid[5, ::2] = False
         frames.append(grid)
     return frames
-
 
 def fx_sparkle(n_frames, text=None, **_):
     """[TEXT] Centered banner surrounded by twinkling stars & shooting sparks."""
@@ -2972,7 +2909,6 @@ def fx_sparkle(n_frames, text=None, **_):
         frames.append(grid)
     return frames
 
-
 def fx_glitch(n_frames, text=None, **_):
     """[TEXT] Cyberpunk static burst + scanline tearing + centered reveal."""
     rng = random.Random(3838)
@@ -3010,7 +2946,6 @@ def fx_glitch(n_frames, text=None, **_):
         frames.append(grid)
     return frames
 
-
 # ==============================================================================
 # OFF-SCREEN ENTRANCE GENERATORS
 # ==============================================================================
@@ -3022,7 +2957,6 @@ def fx_glitch(n_frames, text=None, **_):
 #
 # -- climber (the rope-gag build) was reviewed, shipped, then discarded by the
 # -- user in favour of the robot below.
-
 
 def fx_peekaboo(n_frames, **_):
     """[GAG] Cute robot peek-a-boo: pops in from four edges and says "hi".
@@ -3197,8 +3131,6 @@ def fx_peekaboo(n_frames, **_):
         frames.append(grid)
     return frames
 
-
-
 def fx_live(n_frames, **_):
     """[STATUS] REC state: the blinking recording dot on the LEFT, "LIVE" on
     the right.
@@ -3248,7 +3180,6 @@ def fx_live(n_frames, **_):
                     g[r, c] = True
         frames.append(g)
     return frames
-
 
 # ==============================================================================
 # PORTRAIT GENERATORS (badge held VERTICALLY: 11 wide x 44 tall canvas)
@@ -3329,7 +3260,6 @@ _PALM_COCO_PHASE = 0.27
 _PALM_GLINTS = ((41, 7, 6),)
 _PALM_GRAINS = ((41, 1, 8), (41, 4, 14), (41, 6, 18), (41, 9, 22))
 
-
 def _palm_trunk_col(r, wind, dx_crown):
     """Column of the trunk at row r after this frame's bend (mirror of the draw)."""
     base = _PALM_TRUNK[r]
@@ -3349,7 +3279,6 @@ def _palm_trunk_col(r, wind, dx_crown):
     # a left gust pushes rows 30-33 to col 2, which enters the coconut lane's
     # 1-col clearance and can swallow a whole falling coconut
     return max(3, min(P_COLS - 1, base + d))
-
 
 def fx_palm(n_frames, **_):
     """[PORTRAIT] Sun over a swaying palm: gusts bend crown and trunk in a
@@ -3495,7 +3424,6 @@ def fx_palm(n_frames, **_):
         frames.append(grid.T)      # physical (H, W_PHYS) layout for flash/PNG
     return frames
 
-
 # rocket: the ship art (nose -> nozzle, window carved into the body) and its
 # dockyard statics, kept module-level like palm's layers so the docstring can
 # point at one place per tunable
@@ -3508,7 +3436,6 @@ _ROCKET_STARS = ((9, 1, 2, 0.15), (3, 2, 0, 0.0), (6, 5, 3, 0.6),
                  (0, 4, 2, 0.45), (1, 8, 0, 0.0), (10, 7, 2, 0.8),
                  (8, 12, 3, 0.2), (4, 18, 0, 0.0), (10, 21, 2, 0.35),
                  (7, 27, 3, 0.7), (2, 30, 2, 0.05), (9, 33, 0, 0.0))
-
 
 def fx_rocket(n_frames, **_):
     """[PORTRAIT] Countdown liftoff: a ship on the pad ignites, tears away
@@ -3628,16 +3555,13 @@ def fx_rocket(n_frames, **_):
         frames.append(grid.T)      # physical (H, W_PHYS) layout for flash/PNG
     return frames
 
-
 # ============================================================================
 # Concept batch (portrait): badge held vertically - 44 tall x 11 wide canvas,
 # each function transposes its grid before returning (see PORTRAIT_FX).
 # ============================================================================
 
-
 _PT_ROWS, _PT_COLS = 44, 11      # portrait canvas (rows = y down, cols = x)
 _PT_CX = 5
-
 
 # ---------------------------------------------------------------- stars ------
 # phase set keeps cycles/30 clear of the 0.5 blink threshold (checked for
@@ -3647,119 +3571,121 @@ _SAFE_STARS = ((9, 2, 2, 0.2), (2, 5, 3, 0.15), (6, 9, 0, 0.0),
                (8, 26, 0, 0.0), (1, 29, 2, 0.62), (7, 33, 3, 0.2),
                (3, 36, 2, 0.72), (9, 38, 0, 0.0), (1, 7, 3, 0.7))
 
-
 def _stars(grid, u):
     for x, y, cyc, p0 in _SAFE_STARS:
         if cyc and (u * cyc + p0) % 1.0 >= 0.5:
             continue
         grid[y, x] = True
 
-
 # ------------------------------------------------------------- satellite ----
-_SAT = ("...#...",        # antenna / dish mast
-        "..###..",        # bus top
-        "#######",        # solar panels (wide)
-        "#######",        # solar panels (wide)
-        "..###..")        # bus bottom
+# diagonal satellite (user reference image): solar-panel wings step down-left
+# to down-right (\ diagonal), a capsule module in the middle, and a dish on a
+# short boom reaching to the upper right. Simplified to solid bands + a ringed
+# dish at LED scale.
+_SAT = (".....#.....",     # antenna tip
+        "....###....",     # dish
+        "....###....",     # dish base
+        "###.###.###",     # array slat (open gaps to the module)
+        "#.#######.#",     # thin connection line pair 1 (2px hairlines)
+        "###.###.###",
+        "#.#.###.#.#",     # plain perforated row = photovoltaic grid
+        "###.###.###",
+        "#.#######.#",     # thin connection line pair 2
+        "###.###.###",     # array foot
+        "....###....",     # docking ring
+        ".....#.....")     # dock stub / boom
 
+# shooting-star schedule: (t0, t1, start row, start col, dr, dc) - every streak
+# lives strictly inside (0, 1) -> nothing to kill at the seam, and its travel
+# per frame is <= 1 px at n = 120 (<= 12 cells over ~12 frames)
+_SAT_STREAKS = ((0.10, 0.20, 30, 0, 1, 1),     # low streak: clear of the ship
+                (0.47, 0.57, 1, 10, 1, -1),    # upper right -> left, always
+                                                 # >=7 rows ABOVE the ship
+                (0.74, 0.84, 0, 3, 1, 1))      # top streak, ship is far below
 
 def fx_satellite(n_frames, **_):
-    """[PORTRAIT] A satellite descends over the planet; one rare streak.
+    """[PORTRAIT] A satellite glides down the sky past a swirl of comets.
 
-    Earth arc at the bottom (static + slow glint shimmer), satellite pass is
-    strictly inside (0, 1): it enters at u=0.06 and sinks BEHIND the planet
-    by u=0.94 (planet is repainted after the pass, so it dies by being
-    covered) -> both seam ends are satellite-free. Engine wake exists only
-    while it does. One shooting star, windowed 0.30-0.50.
+    Open space (no planet): stars twinkle on integer cycles; the upright
+    ship - a LONG central module flanked by perforated solar-cell arrays
+    (wings join the module on exactly TWO thin hairlines per side, laid on
+    perforated rows so the link stays 1px thin - review asked for two thin
+    lines, not full slats; plain perforated rows keep the photovoltaic
+    grid), dish + antenna on top, dock stub below -
+    passes strictly inside (0, 1):
+    it enters at u=0.06 and is fully below the panel by u=0.94, so both seam
+    ends are ship-free. Nothing flickers but the designed star twinkle and
+    the three comets.
 
-    Loop math: star twinkle cadences are integer cycles with phases kept
-    cycles/30 clear of their own blink threshold, so frame 0 and frame n-1
-    show identical SKY at every swept n; the glint shimmer is random on both
-    ends alike (contributes to seam and median in equal measure). Pass
-    travel = 50 rows / ~105 frames = 0.48 px/frame at n=120.
+    THREE shooting stars on staggered windows: 0.10-0.20 in the LOW sky
+    (clear of the entering ship), 0.47-0.57 falling from the upper right
+    (ship is mid-panel below it) and 0.74-0.84 across the top (ship is deep
+    down). Comets are drawn AFTER the ship - they can never be covered.
+
+    Loop math: streak travel = 11 cells / ~12 frames <= 1 px/frame at n=120;
+    star phases keep cycles/30 clear of their blink threshold -> frame 0 and
+    frame n-1 show identical sky; ship and streaks are absent at the wrap
+    -> seam = twinkle only. Pass travel = 58 rows / ~105 frames =
+    0.55 px/frame at n=120.
     """
-    horizon = 40 + np.round(np.abs(np.arange(_PT_COLS) - _PT_CX) * 0.6).astype(int)
-    inside = np.zeros((_PT_ROWS, _PT_COLS), dtype=bool)   # planet body mask
-    for x in range(_PT_COLS):
-        inside[horizon[x]:, x] = True
     frames = []
     for f in range(n_frames):
         u = f / max(1, n_frames)
         grid = np.zeros((_PT_ROWS, _PT_COLS), dtype=bool)
         _stars(grid, u)
 
-        # rare streak: windowed strictly inside the loop
-        if 0.30 <= u < 0.50:
-            t = (u - 0.30) / 0.20
-            x0, y0 = int(t * 5), int(t * 9)
-            for k in range(4):                     # 4-cell fading tail
-                r, c = y0 - k, x0 - k
-                if 0 <= r < _PT_ROWS and 0 <= c < _PT_COLS:
-                    grid[r, c] = True
-
-        # satellite pass: linear descent, drifting 1.6 cols right
+        # ship pass: linear descent (the art spans the full width, so no
+        # lateral drift - straight down is fine for a polar pass)
         if 0.06 <= u <= 0.94:
             k = (u - 0.06) / 0.88
-            ytop = int(round(-6 + 50 * k))         # -6 .. 44
-            dx = int(round(1.6 * k))
-            if 0 <= ytop < _PT_ROWS:
-                rr = random.Random(f)
-                for i in range(3):                 # engine wake
-                    if rr.random() < 0.6:
-                        r = ytop + len(_SAT) + i
-                        c = 4 + dx + rr.choice((0, 1, 2))
-                        if 0 <= r < _PT_ROWS and 0 <= c < _PT_COLS:
-                            grid[r, c] = True
-            for i, row in enumerate(_SAT):         # body
-                r = ytop + i
+            ytop = int(round(-14 + 58 * k))       # -14 .. 44: off both ends
+            for i2, row in enumerate(_SAT):
+                r = ytop + i2
                 if 0 <= r < _PT_ROWS:
                     for c, ch in enumerate(row):
                         if ch == "#":
-                            cc = 1 + dx + c
-                            if 0 <= cc < _PT_COLS:
-                                grid[r, cc] = True
+                            grid[r, c] = True
 
-        # planet painted AFTER the pass - satellite sinks behind the horizon
-        grid[inside] = True
-        # water lanes: static checkerboard gaps on rows 41/42 (terrain
-        # texture - STITICAL, never flickers), then ocean sparkle cells light
-        # a random subset of the gaps each frame (real churn: the seam sees
-        # the same random draw class as every other frame)
-        for y in (41, 42):
-            for x in range(_PT_COLS):
-                if (x + y) % 2:
-                    grid[y, x] = False
-        gl = np.random.RandomState(f)
-        for x in range(_PT_COLS):
-            for y in (41, 42):
-                if (x + y) % 2 and inside[y, x] and gl.random_sample() < 0.5:
-                    grid[y, x] = True
+        # shooting stars LAST: the comets are never covered by the ship
+        for t0, t1, r0, c0, dr, dc in _SAT_STREAKS:
+            if u < t0 or u >= t1:
+                continue
+            step = min(11, int((u - t0) / (t1 - t0) * 12))
+            hr, hc = r0 + step * dr, c0 + step * dc
+            for t in range(5):                     # head + 4-cell tail
+                r, c = hr - t * dr, hc - t * dc
+                if 0 <= r < _PT_ROWS and 0 <= c < _PT_COLS:
+                    grid[r, c] = True
 
         frames.append(grid.T)
     return frames
-
 
 # ----------------------------------------------------------------- beam ----
 _UFO = ("...###...",       # dome
         "#########",       # rim
         "..#.#.#..")       # hull lamps (steady - structure never blinks)
 _UFO_LIT = (3, 5, 7)       # lamp cols on the hull row (1 + art indices)
-_COW = ("..####",
-        "######",
-        "######",
-        "##..##")
-
+_PERSON = ("...#...",      # head top
+           "..###..",      # head
+           "...#...",      # neck
+           ".#####.",      # arms out
+           "...#...",      # torso
+           "...#...",      # torso
+           "..#.#..",      # legs
+           ".#...#.")      # feet
 
 def fx_beam(n_frames, **_):
-    """[PORTRAIT] A hovering saucer cows up the cow - then pockets it.
+    """[PORTRAIT] A hovering saucer beams up a STICK MAN - then pockets it.
 
     Loop math: the saucer hovers the WHOLE loop (bob on integer cycles ->
-    identical at both seam ends, lamps never fidget). Cow grazes at u=0,
-    rises inside a dithered beam 0.30-0.78 (36 rows / 58 frames =
-    0.62 px/frame at n=120), slides BEHIND the hull and is gone by 0.80;
-    tail 0.80-1.0 is cow-less quiet ground. Seam delta = the grazing cow
-    (~16 px) against the beam's boiling-cell median churn. Beam is OFF at
-    both seam ends.
+    identical at both seam ends, lamps never fidget). The figure stands at
+    u=0, rises inside a dithered beam 0.30-0.78 (32 rows / 58 frames =
+    0.55 px/frame at n=120), slides BEHIND the hull and is gone by 0.80;
+    tail 0.80-1.0 is quiet ground. Seam delta = the standing figure (~16 px)
+    against the beam's boiling-cell median churn (med 90+). Beam is OFF at
+    both seam ends. Cone cells are masked with a 1-cell dark halo around the
+    man, and the ground repaints after the beam, so neither the figure nor
+    the steady scenery can stutter.
     """
     GROUND = 43
     frames = []
@@ -3767,32 +3693,46 @@ def fx_beam(n_frames, **_):
         u = f / max(1, n_frames)
         grid = np.zeros((_PT_ROWS, _PT_COLS), dtype=bool)
         _stars(grid, u)
-        grid[GROUND, :] = True                     # ground line (steady)
-        grid[GROUND - 1, (1, 4, 9)] = True         # grass tufts (steady)
 
-        # dithered beam cone before the cow: light washes over the animal
         svc = int(round(1 + math.sin(2 * math.pi * u * 2)))   # gentle bob
+
+        # beam as its OWN mask: it gets a 1-cell dark halo cleared around the
+        # figure so the man separates from the dither (review: must read),
+        # and it is never allowed to chew the steady ground/grass
+        beam_m = np.zeros((_PT_ROWS, _PT_COLS), dtype=bool)
         if 0.30 <= u < 0.80:
             bn = np.random.RandomState(f)
             top = svc + len(_UFO)                  # hull underside
             for r in range(top, GROUND):
-                hw = min(4, (r - top) // 5)         # cone widens slowly
+                hw = min(4, (r - top) // 5)        # cone widens slowly
                 for dc in range(-hw, hw + 1):
                     c = _PT_CX + dc
                     if 0 <= c < _PT_COLS and bn.random_sample() < 0.35:
-                        grid[r, c] = True
+                        beam_m[r, c] = True
 
-        # cow: grazes, then rides up the beam
+        # figure position first - the halo has to exist before anything lands
+        cy = GROUND - len(_PERSON)                 # standing: 35..42
+        wig = 0
+        if 0.30 <= u < 0.80:
+            k = min(1.0, (u - 0.30) / 0.48)
+            cy = int(round(GROUND - len(_PERSON) - (GROUND - len(_PERSON)
+                                                 - (svc + 2)) * k))
+            wig = 1 if (u * 8) % 1.0 < 0.5 else 0
+        halo = np.zeros((_PT_ROWS, _PT_COLS), dtype=bool)
         if u < 0.80:
-            if u < 0.30:
-                cy = GROUND - len(_COW)            # standing: 39..42
-            else:
-                k = min(1.0, (u - 0.30) / 0.48)
-                cy = int(round(GROUND - len(_COW) - (GROUND - len(_COW)
-                                                     - (svc + 2)) * k))
-            wig = 1 if 0.30 <= u < 0.80 and (u * 8) % 1.0 < 0.5 else 0
-            for i, row in enumerate(_COW):
-                r = cy + i
+            halo[max(0, cy - 1):min(_PT_ROWS, cy + len(_PERSON) + 1),
+                 max(0, 1 + wig):min(_PT_COLS, 10 + wig)] = True
+        grid |= beam_m & ~halo
+
+        # steady ground / tufts painted AFTER the beam: nothing solid ever
+        # stutters, the beam washes behind it
+        grid[GROUND, :] = True                      # ground line (steady)
+        grid[GROUND - 1, (1, 4, 9)] = True          # grass tufts (steady)
+
+        # stick man over the beam's leftovers (halo keeps his silhouette clean)
+        if u < 0.80:
+            for i2, row in enumerate(_PERSON):
+                r = cy + i2
                 for c, ch in enumerate(row):
                     if ch == "#":
                         cc = 2 + wig + c
@@ -3811,61 +3751,96 @@ def fx_beam(n_frames, **_):
         frames.append(grid.T)
     return frames
 
-
 # --------------------------------------------------------------- diver ------
-_DIVER = ("...#...",        # helmet lamp
-          "..###..",        # helmet
-          ".#####.",        # torso + arms
-          "..###..",        # tank / hips
-          ".##.##.",        # legs
-          ".##.##.")        # fins (pose B switches them)
-_DIVER_B = ("...#...", "..###..", ".#####.", "..###..", ".##.##.", "#.##.##")
-_FISH = (".###.#", "######", ".###.#")
-
+# Big readable diver (review: shape too small next to the fish):
+# film-star scuba helmet with a visor slit, OUTSTRETCHED swimming arms,
+# two legs and WIDE flippers - the three cues that make a person read.
+_DIVER = ("...###...",
+          "..#####..",
+          "..##.##..",      # visor = the dark centre slot
+          "...###...",      # neck
+          "##.###.##",      # arms wide open mid-stroke
+          "..#####..",      # chest
+          "..#####..",      # waist
+          "..#####..",      # hips
+          "..##.##..",      # thighs
+          "..#..#...",      # shins converge to 1 px each (never a block)
+          "..#..#...",      # ankles = thin stem
+          ".###.###.")      # FLIPPERS: T-fin hanging off each stem
+_DIVER_B = ("...###...",
+            "..#####..",
+            "..##.##..",
+            "...###...",
+            "##.###.##",
+            "..#####..",
+            "..#####..",
+            "..#####..",
+            "..##.##..",      # thighs (same hips as A)
+            ".#.....#.",      # shins scissor OUT (1 px each - viewer look)
+            ".#.....#.",      # ankles = thin stem, shifted outward
+            "###...###")      # FLIPPERS: T-fin under each shifted stem
+# fish shrunk 8x4 -> 7x3, same forked-tail silhouette (review: fish too big
+# against the diver; the diver got bigger too, which doubles the gap)
+_FISH = ("#..###.", "#######", "#..###.")
 
 def fx_diver(n_frames, **_):
-    """[PORTRAIT] A diver holds depth while bubbles race to the surface.
+    """[PORTRAIT] A diver holds depth while bubbles surface - and THREE fish
+    cruise past (review: no plants, more fish).
 
     Loop math: every state is seam-proof by construction - bubbles are
-    (u*CYCLES + j/RINGS)%1 escalators (integer cycles => identical at
-    u=0/1), seaweed leans on integer wind cycles, the depth bob, kick pose
-    and surface chop are integer cycles, and the rare fish window
-    (0.18-0.72) is dead at both ends. Camera never moves; steady seabed and
-    coral paint last. Bubble x wiggles +/-1 with its rise.
+    (u*CYCLES + j/RINGS)%1 escalators, the depth bob and kick pose and the
+    surface chop are integer cycles, and all three fish windows
+    (0.10-0.60 / 0.26-0.76 / 0.50-0.97) are dead at both seam ends.
+    Camera never moves; the sand line repaints last. Fish travel 17 cells
+    over half a loop = <= 1 px/frame at n=120. The seaweed/coral the review
+    rejected is gone - the water column carries the eye from top row to sea
+    floor now.
     """
     SAND = 43
     CYCLES, RINGS = 3, 4                     # bubbles per loop
-    coral = ((1, 38), (2, 39), (1, 40), (9, 38), (8, 39), (9, 40),
-             (3, 42), (7, 42))
+    y0 = 16                                  # regulator row
+
+    def _fish(grid, x0, y0_, sprite, mirror, kick):
+        """Paint a fish sprite at (x0, y0_) with an optional mirror + tail kick."""
+        w = len(sprite[0])
+        for rr, row in enumerate(sprite):
+            for cc, ch in enumerate(row):
+                if ch != "#":
+                    continue
+                if mirror:
+                    cc = w - 1 - cc
+                r = y0_ + rr
+                c = int(x0) + cc + kick
+                if 0 <= r < _PT_ROWS and 0 <= c < _PT_COLS:
+                    grid[r, c] = True
+
+    bodies = (
+        # (start, end, row, mirrored): diver band = rows 14..29 (bob +/-2 on
+        # a 12-row sprite -> helmet top 14, feet 29), so every lane keeps >=2
+        # rows of open water on BOTH sides of him
+        (0.10, 0.60, 36, False),             # low: rows 36-38, over the floor
+        (0.26, 0.76, 9, True),               # high: rows 9-11 (clear: 12,13)
+        (0.50, 0.97, 32, False),             # middle: rows 32-34 (clear: 30,31)
+    )
     frames = []
     for f in range(n_frames):
         u = f / max(1, n_frames)
         grid = np.zeros((_PT_ROWS, _PT_COLS), dtype=bool)
         _stars(grid, u)                      # suspended sparkle
 
-        # seaweed strands: rigid integer-cycle lean in their own lanes
-        lean = int(round(math.sin(2 * math.pi * u * 2)))
-        for base in (1, 9):
-            for i, y in enumerate(range(42, 36, -1)):
-                wob = lean if i % 2 == 0 else -lean
-                c = base + wob
-                if 0 <= c < _PT_COLS:
-                    grid[y, c] = True
-
-        # rare fish crossing, gone before either end of the loop
-        if 0.18 <= u < 0.72:
-            k = (u - 0.18) / 0.54
-            x = int(round(-6 + 17 * k))       # -6 .. 11 -> clipped off-panel
-            kick = 1 if (u * 6) % 1.0 < 0.5 else 0
-            for i, row in enumerate(_FISH):
-                for c, ch in enumerate(row):
-                    if ch == "#":
-                        cc = x + c + kick
-                        if 0 <= cc < _PT_COLS:
-                            grid[31 + i, cc] = True
+        # three fish crossings, each fully off-canvas before its window ends
+        for bi, (t0, t1, fy, mir) in enumerate(bodies):
+            if not (t0 <= u < t1):
+                continue
+            p = (u - t0) / (t1 - t0)
+            # full traverse 11-COL canvas (NOT 44 - that is the portrait
+            # row count): enters fully off one edge, leaves fully off the
+            # other, so no fish can vanish or pop mid-window
+            x = (-9.0 + 20.0 * p) if not mir else (11.0 - 20.0 * p)
+            kick = 1 if (u * (6 + bi) + 0.3 * bi) % 1.0 < 0.5 else 0
+            _fish(grid, x, fy, _FISH, mir, kick)
 
         # bubbles: constant elevators from the regulator to the surface
-        y0 = 16
         for j in range(RINGS):
             p = (u * CYCLES + j / RINGS) % 1.0
             yb = y0 - int(round(p * y0))
@@ -3875,216 +3850,25 @@ def fx_diver(n_frames, **_):
 
         # diver: depth bob + kick pose (both integer cycles -> seam-stable)
         yb = 16 + int(round(2 * math.sin(2 * math.pi * u * 2)))
-        pose = _DIVER if (u * 4) % 1.0 < 0.5 else _DIVER_B
+        # +0.9 puts both seam frames on the SAME side of the 0.5 gate
+        # (phase 0.9 -> 0.817 at n=48 etc), so the big fin swap never
+        # lands on the loop point:
+        pose = _DIVER if (u * 4 + 0.9) % 1.0 < 0.5 else _DIVER_B
         for i, row in enumerate(pose):
             r = yb + i
             for c, ch in enumerate(row):
                 if ch == "#":
-                    cc = _PT_CX - 3 + c              # 7 wide -> cols 2..8
+                    cc = _PT_CX - 4 + c      # 9 wide -> cols 1..9
                     if 0 <= r < _PT_ROWS and 0 <= cc < _PT_COLS:
                         grid[r, cc] = True
 
-        # steady bottom + surface chop painted last
+        # steady sea floor + surface chop painted last
         grid[SAND, :] = True
-        for x, y in coral:
-            grid[y, x] = True
         for x in (1, 4, 7, 10):               # integer-cycle surface chop
             if (u * 2 + x * 0.13) % 1.0 < 0.5:
                 grid[0, x] = True
         frames.append(grid.T)
     return frames
-
-
-# ----------------------------------------------------------- beanstalk ------
-_CHICK = ("##.#", ".##.")                     # 2 wide? -> 4 wide, 2 tall
-
-
-def fx_beanstalk(n_frames, **_):
-    """[PORTRAIT] One golden-bean story per loop: seed -> stalk -> chick ->
-    the storm blows it flat -> seed again.
-
-    Loop math: h(u) = 0 for u in [0, 0.03), climbs 0 -> 34 rows over
-    0.03-0.45 (0.67 px/frame at n=120), holds with the chick 0.45-0.62,
-    retracts top-down 34 -> 0 over 0.62-0.97 (0.81 px/frame), quiet seed
-    0.97-1. Leaves exist only once the stalk reached their row, sway on
-    integer cycles, and are deleted when the storm passes them. Both seam
-    ends are the identical bean + soil -> seam ~0, ratio ~0.
-    """
-    SOIL = 43
-    HMAX = 34
-    LEAVES = (14, 22, 30)                     # spawn rows
-    soil_bumps = ((0, 43), (3, 43), (6, 43), (9, 43), (2, 42), (8, 42))
-    frames = []
-    for f in range(n_frames):
-        u = f / max(1, n_frames)
-        grid = np.zeros((_PT_ROWS, _PT_COLS), dtype=bool)
-        _stars(grid, u)
-        if u < 0.03:
-            h = 0
-        elif u < 0.45:
-            h = int(round(HMAX * (u - 0.03) / 0.42))
-        elif u < 0.62:
-            h = HMAX
-        elif u < 0.97:
-            h = int(round(HMAX * (1.0 - (u - 0.62) / 0.35)))
-        else:
-            h = 0
-        lean = int(math.sin(2 * math.pi * u * 2)) if h else 0
-        top = 41 - h
-        if h:                                  # stalk column + tendrils
-            for y in range(top, 41):
-                c = _PT_CX + lean
-                if 0 <= c < _PT_COLS:
-                    grid[y, c] = True
-                if (y - top) % 4 == 0:         # alternating side tendrils
-                    cc = c + (1 if ((y - top) // 4) % 2 else -1)
-                    if 0 <= cc < _PT_COLS:
-                        grid[y, cc] = True
-        for y in LEAVES:                       # leaves only while reached
-            if 0 < 41 - y <= h:
-                grid[y, _PT_CX + lean - 1] = True
-                grid[y, _PT_CX + lean + 1] = True
-        if 0.45 <= u < 0.62:                   # chick perches on the tip
-            hop = (u * 4) % 1.0 < 0.5
-            cy = top - 2 + (1 if hop else 0)
-            for i, row in enumerate(_CHICK):
-                for c, ch in enumerate(row):
-                    if ch == "#":
-                        cc = _PT_CX - 2 + c
-                        if 0 <= cy + i < _PT_ROWS and 0 <= cc < _PT_COLS:
-                            grid[cy + i, cc] = True
-        grid[SOIL, :] = True                   # ground always
-        for x, y in soil_bumps:
-            grid[y, x] = True
-        grid[42, _PT_CX] = True                    # the bean itself (steady)
-        frames.append(grid.T)
-    return frames
-
-
-
-
-# =============================================================================
-# fx_washer -- "window washer": a rope-hung washer cleans a tall building
-# =============================================================================
-
-_WASHER_ROWS = 44                 # portrait canvas (y: 0 = top, 43 = bottom)
-_WASHER_COLS = 11
-
-# ---- static facade art (painted identically in every frame -> never flickers)
-_WASHER_SLAB_ROWS = tuple(r for r in range(_WASHER_ROWS) if r % 5 == 0)      # floor slabs
-_WASHER_WIN_ROWS = tuple(r for r in range(_WASHER_ROWS) if r % 5 in (1, 2))  # 2-row panes
-_WASHER_PANE_COLS = (1, 2, 5, 6, 9, 10)        # three 2-wide window panes
-_WASHER_PANE_OF = tuple(0 if c < 4 else 1 if c < 8 else 2
-                        for c in range(_WASHER_COLS))
-_WASHER_DARK = frozenset({(0, 1), (1, 2), (2, 0), (3, 0), (3, 1), (3, 2),
-                          (4, 2), (5, 1), (6, 0), (7, 0), (7, 1), (8, 0)})
-# checker rule: pane parity alternates per floor band, then _WASHER_DARK kills
-# a few panes so the facade has permanently dark ("unlit office") windows too
-_WASHER_WIN_LIT = tuple(
-    (r, c) for r in _WASHER_WIN_ROWS for c in _WASHER_PANE_COLS
-    if (r // 5 + _WASHER_PANE_OF[c]) % 2 == 0
-    and (r // 5, _WASHER_PANE_OF[c]) not in _WASHER_DARK)
-_WASHER_WIN_DARK = tuple(
-    (r, c) for r in _WASHER_WIN_ROWS for c in _WASHER_PANE_COLS
-    if (r, c) not in _WASHER_WIN_LIT)
-_WASHER_DARK_BY_ROW = {r: tuple(c for rr, c in _WASHER_WIN_DARK if rr == r)
-                       for r in _WASHER_WIN_ROWS}
-# sparse grime: raw specks, filtered so only specks on a currently-DARK pixel
-# survive (a speck on a lit window would be invisible) -> visible *static* dirt
-_WASHER_DIRT_RAW = ((4, 0), (4, 6), (8, 5), (9, 3), (9, 7), (14, 1), (14, 9),
-                    (17, 1), (17, 5), (19, 4), (19, 8), (24, 0), (24, 5),
-                    (24, 10), (29, 3), (29, 6), (34, 1), (34, 8), (36, 7),
-                    (39, 5), (40, 4), (5, 2), (23, 10), (27, 9))
-# base facade: slabs + lit windows; this array is ONLY ever copied
-_WASHER_BASE = np.zeros((_WASHER_ROWS, _WASHER_COLS), dtype=bool)
-for _r in _WASHER_SLAB_ROWS:
-    _WASHER_BASE[_r, :] = True
-for _r, _c in _WASHER_WIN_LIT:
-    _WASHER_BASE[_r, _c] = True
-_WASHER_DIRT = tuple(p for p in _WASHER_DIRT_RAW if not _WASHER_BASE[p])
-
-# ---- washer sprite: 4 px wide, harness bar included (cols cx-1..cx+1)
-_WASHER_CX = 5                    # rope + sprite column
-_WASHER_CY = 23.0                  # sine centre row
-_WASHER_AMP = 17.0                 # -> row range [6, 40], sprite ends on row 43
-_WASHER_GLEAM = 3                  # rows of gleam just above the washer
-
-
-def _washer_top(f, n):
-    """Head row of the washer at frame f of an n-frame loop.
-
-    Loop math: y(u) = CY - AMP*cos(2*pi*u) with u = f/n.  That is ONE full
-    sinusoidal pass (u = 0 top -> u = 0.5 bottom -> u = 1 top again), so the
-    pose is exactly periodic: y(1) == y(0).  Phase 0 puts u = 0 at the
-    extreme of the cosine, which is why the row sampled at u = 1 - 1/n rounds
-    to the same integer as u = 0 on a still frame.
-
-    Peak speed = AMP*2*pi/n = 17*6.283/120 = 0.890 px/frame at n = 120
-    (rounded steps stay <= 1 px/frame), and the sprite is 4 rows tall so
-    y max 40 lands it exactly on rows 40..43.
-    """
-    u = f / float(max(1, n))
-    return int(round(_WASHER_CY - _WASHER_AMP * math.cos(2.0 * math.pi * u)))
-
-
-def fx_washer(n_frames, **_):
-    """[PORTRAIT] [PORTRAIT] "Window washer" -- a tall office facade fills the canvas and a
-    rope-hung washer slides down it and back up, exactly once per loop.
-
-    Concept
-      * facade  slabs every 5th row, three 2-column panes per floor with a
-                static light/dark checker plus permanently dark floors; sparse
-                dirt specks on otherwise dark pixels.  ALL of it is module
-                level and painted at fixed coordinates -> byte-identical every
-                frame (rule: the facade never flickers).
-      * washer  3-px wide sprite (head / harness bar / body / legs) hanging on
-                a rope that runs from row 0 down to his head.
-      * gleam   the 3 rows a few rows above his head light up their still-dark
-                panes (freshly wiped glass).  The band is a pure function of
-                his row, so it travels with him and nothing persists behind
-                him -- and it is empty at the very top, i.e. at BOTH seam ends.
-      * dirt    static specks; they are simply covered while his sprite passes
-                over them and show through again once he is gone.
-
-    Loop math / seam argument
-      u = f/n_frames.  He runs y = 23 - 17*cos(2*pi*u): down 34 rows over the
-      first half of the loop, up again over the second.  At u = 0 and u = 1 he
-      is at row 6, the gleam band is rows 3..5 (no window rows there), the rope
-      is 0..6 and the sprite is 6..9 -- the frame at u = 1 is bit-for-bit the
-      frame at u = 0, so the seam XOR is 0 by construction.  Peak translation
-      17*2*pi/n = 0.890 px/frame at n = 120 (< 1 px/frame); at n = 30 the same
-      sine steps ~3.6 rows/frame, which is a legal discrete pose swap.
-    """
-    n = max(1, int(n_frames))
-    cx = _WASHER_CX
-    cols = (cx - 1, cx, cx + 1)
-    frames = []
-    for f in range(n):
-        y = _washer_top(f, n)                      # 6 .. 40 for every n
-        grid = _WASHER_BASE.copy()                 # static facade (never re-seeded)
-
-        # dirt specks (static); drawn before the sprite so his body can cover them
-        for r, c in _WASHER_DIRT:
-            grid[r, c] = True
-
-        # gleam: dark panes in the 3 rows above the washer, following him only
-        for gr in range(y - _WASHER_GLEAM, y):
-            cs = _WASHER_DARK_BY_ROW.get(gr)
-            if cs:
-                grid[gr, list(cs)] = True
-
-        # rope from the top edge down to his head, then the sprite itself
-        if y >= 0:
-            grid[0:y + 1, cx] = True
-        grid[y, cx] = True                          # head
-        grid[y + 1, cols[0]:cols[2] + 1] = True    # harness bar (3 px wide)
-        grid[y + 2, cols[0]:cols[2] + 1] = True    # body
-        grid[y + 3, cols[0]] = True                # legs (gap in the middle)
-        grid[y + 3, cols[2]] = True
-
-        frames.append(grid.T)                       # physical (11, 44) layout
-    return frames
-
 
 # =============================================================================
 # fx_periscope -- "submarine periscope": rise, sweep, retract, all inside (0,1)
@@ -4103,9 +3887,9 @@ _PERI_SWEEP = (0.35, 0.65)
 _PERI_RETRACT = (0.65, 0.97)
 _PERI_SWEEP_AMP = 1.4                # px: rounds to -1 / 0 / +1
 _PERI_SWEEP_CYC = 3                  # INTEGER full left-right sweeps
-_PERI_WATER_ROW = 1                  # static waterline (full width)
-_PERI_CRESTS = (1, 4, 7, 10)         # static wave crests on row 2
-_PERI_GLINT_ROW = 3                  # moving wave glints (integer cycles)
+_PERI_WATER_ROW = 8                  # sea surface: 8 clear AIR rows above it
+_PERI_CRESTS = (1, 4, 7, 10)         # static wave crests right under the line
+_PERI_GLINT_ROW = 10                 # moving wave glints (integer cycles)
 _PERI_GLINTS = ((0.0, 4.0), (math.pi, 4.0))         # (phase in RADIANS, amp)
 _PERI_BUBBLES = ((0.12, 0.11, 8, 2),               # (start, life, rows, col)
                  (0.55, 0.11, 8, 8))
@@ -4120,7 +3904,6 @@ _PERI_HULL[43, :] = True
 _PERI_HULL[41, (2, 8)] = False         # portholes (static dark cuts)
 _PERI_TOWER = np.zeros((_PERI_ROWS, _PERI_COLS), dtype=bool)
 _PERI_TOWER[_PERI_TOWER_TOP:_PERI_HULL_TOP, _PERI_TOWER_COLS[0]:_PERI_TOWER_COLS[2] + 1] = True
-
 
 def _peri_ext(u):
     """Periscope extension in rows (0 = fully stowed inside the tower).
@@ -4144,12 +3927,10 @@ def _peri_ext(u):
         return _PERI_EXT_MAX * (1.0 - (u - b1) / (c1 - b1))
     return 0.0                       # fully stowed again (idle regime)
 
-
 def _peri_head_top(f, n):
     """Row of the scope head: 38 when stowed (hidden by the tower), >= 2 up."""
     u = f / float(max(1, n))
     return int(round(_PERI_TOWER_TOP - _peri_ext(u)))
-
 
 def _peri_head_dx(f, n):
     """Horizontal wiggle of the scope head: integer sweep cycles over the sweep
@@ -4162,7 +3943,6 @@ def _peri_head_dx(f, n):
     return int(round(_PERI_SWEEP_AMP *
                      math.sin(2.0 * math.pi * _PERI_SWEEP_CYC * p)))
 
-
 def _peri_bubble_y(f, n, start, life, rise):
     """Bubble row at frame f, or None outside its own (start, start+life)
     window.  The window is interior to the loop, so bubbles are absent at both
@@ -4172,7 +3952,6 @@ def _peri_bubble_y(f, n, start, life, rise):
         return None
     return int(round(39.0 - rise * ((u - start) / life)))
 
-
 def _peri_fish_x(f, n, fs, fe):
     """Top-left column of the crossing fish, or None outside its window."""
     u = f / float(max(1, n))
@@ -4180,10 +3959,10 @@ def _peri_fish_x(f, n, fs, fe):
         return None
     return -6.0 + 17.0 * ((u - fs) / (fe - fs))
 
-
 def fx_periscope(n_frames, **_):
-    """[PORTRAIT] [PORTRAIT] "Submarine periscope" -- a boat sits on the bottom, its
-    periscope climbs to just under the waves, wiggles left/right three times,
+    """[PORTRAIT] "Submarine periscope" -- a boat sits on the bottom, its
+    periscope RISES CLEAR ABOVE the waves (head sticks out in the open air
+    while the shaft splits the waterline), wiggles left/right three times,
     and stows itself completely before the loop restarts.
 
     Concept
@@ -4194,8 +3973,9 @@ def fx_periscope(n_frames, **_):
                 picture.
       * scope    head (3 px bar) + yoke + a 1 px shaft down to the tower; the
                 only landscape-ish motion is the head's 1 px sweep wiggle.
-      * water    static waterline on row 1, static crests on row 2, two wave
-                glints on row 3 on integer-cycle cosines (extremum at u = 0),
+      * water    static waterline on row 8 (8 air rows above it), static
+                crests on row 9, two wave glints on row 10 on integer-cycle
+                cosines (extremum at u = 0),
                 two rare bubbles rising 8 rows straight out of the hull, and
                 one small fish crossing rows 16..18 in a window interior to
                 the loop.
@@ -4220,7 +4000,7 @@ def fx_periscope(n_frames, **_):
         # --- water: static line + static crests + integer-cycle glints
         grid = np.zeros((_PERI_ROWS, _PERI_COLS), dtype=bool)
         grid[_PERI_WATER_ROW, :] = True
-        grid[2, list(_PERI_CRESTS)] = True
+        grid[_PERI_WATER_ROW + 1, list(_PERI_CRESTS)] = True
         for ph, amp in _PERI_GLINTS:
             gx = int(round(_PERI_COLS // 2 + amp * math.cos(2.0 * math.pi * u + ph)))
             if 0 <= gx < _PERI_COLS:
@@ -4256,7 +4036,6 @@ def fx_periscope(n_frames, **_):
         frames.append(grid.T)
     return frames
 
-
 # =============================================================================
 # shared: 6x3 fish silhouette, drawn from its top-left cell (x0 row y0)
 # =============================================================================
@@ -4266,7 +4045,6 @@ _FISH_SPR = ("#.##..",             # facing RIGHT; mirrored for leftward runs
              "#.##..")
 _FISH_W = 6
 _FISH_H = 3
-
 
 def _draw_fish(grid, x0, y0, right=True):
     """Paint the 6x3 fish silhouette with its top-left cell at (x0, y0).
@@ -4285,139 +4063,189 @@ def _draw_fish(grid, x0, y0, right=True):
             xi = int(round(c))
             if 0 <= yi < rows and 0 <= xi < cols_n:
                 grid[yi, xi] = True
-
-
 # =============================================================================
-# fx_fishing -- "the nibble": line, swaying bait, one fish, one bite
+# fx_fishing -- quiet -> bite -> HOOKED & reeled up -> let back down empty
 # =============================================================================
 
-_FISHG_ROWS = 44
-_FISHG_COLS = 11
-_FISHG_ANCHOR = 5                      # line anchor column at the top edge
-_FISHG_BAIT_Y = 22                     # bait top row at rest
-_FISHG_BAIT_AMP = 1.9                  # px of pendulum swing (rounder-safe)
-_FISHG_BAIT_CYC = 2                    # INTEGER sway cycles per loop
-_FISHG_BAIT_PHASE = 0.0                # 0 -> cosine extremum at u = 0
-_FISHG_NIBBLE_AT = 0.52                # phase of the ONE bite per loop
-_FISHG_NIBBLE_LEN = 3                  # frames the jerk is held
-_FISHG_NIBBLE_DROP = 2                 # px the bait is jerked down
-_FISHG_WINDOW = (0.38, 0.70)           # fish present strictly inside (0, 1)
-_FISHG_FISH_Y = 22                     # same rows as the bait
-_FISHG_FISH_X = (-6.0, 1.0, -6.0)      # approach -> hold -> retreat (top-left)
-_FISHG_SWIM_F = (0.34, 0.66)           # in / hold / out split of the window
-_FISHG_ROOT = 41                       # seaweed roots (row above the sand)
-# (root col, height px, amplitude in WHOLE px, cycles/loop, sign)  -- signs are
-# only 0 or pi phases, amplitudes are integers: see _weed_k for why both facts
-# are what makes the seam cost 0 cells.  11 stalks vary in height, amplitude
-# and cycle count so their (otherwise aligned) bend steps do not coincide.
-_FISHG_WEEDS = ((0, 4, 1, 1, +1), (1, 7, 2, 1, -1), (2, 5, 3, 2, +1),
-                (3, 8, 2, 2, -1), (4, 6, 1, 2, +1), (5, 9, 3, 1, -1),
-                (6, 5, 2, 1, +1), (7, 8, 3, 2, -1), (8, 6, 1, 2, +1),
-                (9, 7, 2, 2, -1), (10, 4, 1, 1, +1))
-_FISHG_SAND_ROWS = (42, 43)            # perfectly static seabed
-_FISHG_GRAVEL = (42, (1, 4, 7, 10))   # pebble gaps that texture the gravel row
-_FISHG_CORAL = ((40, 0), (40, 10))     # static coral lumps sitting on the ledge
-# glint windows are interior to (1/30, 29/30) -> dark at BOTH seam ends.
-# staggered so roughly one glint is lit at any moment: sparse, but they still
-# add ~18 separate on/off events spread over the loop
-_FISHG_GLINTS = ((6, 1, 0.06, 0.24), (9, 5, 0.14, 0.32), (12, 9, 0.20, 0.38),
-                 (7, 3, 0.28, 0.46), (14, 7, 0.34, 0.52), (10, 2, 0.42, 0.60),
-                 (16, 6, 0.50, 0.66), (8, 8, 0.56, 0.74), (13, 4, 0.64, 0.82),
-                 (18, 10, 0.72, 0.90))
+_FSH_ROWS = 44
+_FSH_COLS = 11
+_FSH_ANCHOR = 5                      # line anchor column at the top edge
 
+# --- beats (fractions of the loop, every boundary strictly inside (0, 1) ----
+_FSH_SWIM = (0.16, 0.26)             # fish swims in
+_FSH_BITE_AT = 0.30                  # single 3-frame bite
+_FSH_BITE_LEN = 3
+_FSH_BITE_DROP = 2                   # declared discrete pose swap (as before)
+_FSH_REEL = (0.40, 0.68)             # HOOKED: reel the line up (0.28 >= 0.25)
+_FSH_OFF = (0.68, 0.70)              # fully off the top edge
+_FSH_DOWN = (0.70, 0.92)             # let the EMPTY line back down (0.22);
+#                                      baseline again from u = 0.92, which is
+#                                      well before 29/30 = the last frame of
+#                                      the smallest tested loop
+_FSH_FISH_WIN = (0.16, 0.70)         # fish present strictly inside (0, 1)
 
-def _bait_dx(f, n):
-    """Pendulum x-offset of the bait, in px.  A*cos(2*pi*C*u) with phase 0 or
-    pi is at an EXTREMUM at u = 0, so the value at u = 1 - 1/n is only
-    A*(1-cos(2*pi*C/n)) away (0.164 px for the worst case A = 1.9, C = 2,
-    n = 30) and rounds to the same integer -> the seam costs 0 cells."""
+_FSH_BAIT_Y = 20                     # bait top row at rest (beat 1 / beat 4)
+_FSH_Y_TOP = -5                      # fully reeled: bait rows -5..-3 off-canvas
+#  -> 25 rows travelled both ways; fish hangs 2 rows under the hook, so its
+#     rows are -3..-1 at the top: bait AND fish are gone before u = 0.68
+_FSH_TRAVEL = _FSH_BAIT_Y - _FSH_Y_TOP          # 25 rows
+
+_FSH_BAIT_AMP = 1.9                  # px of pendulum swing (rounder-safe)
+_FSH_BAIT_CYC = 2                    # INTEGER sway cycles per loop
+_FSH_BAIT_PHASE = 0.0                # 0 -> cosine extremum at u = 0
+
+_FSH_FISH_X_IN = -6.0                # fully off canvas left
+_FSH_FISH_GRIP = 3                   # hold column = hook col - 3: puts the
+#                                      hook cell on the fish's top row for
+#                                      BOTH poses (A lit {x, x+2, x+3},
+#                                      B lit {x+2, x+3, x+5} with x = tx-3)
+_FSH_FISH_OFF_Y = _FSH_BAIT_Y + 2    # fish top row while it is still free
+_FSH_DANGLE = 2                      # fish top row = bait row + 2 when hooked
+
+_FSH_FISH_A = ("#..####.",   # forked tail left -> faces RIGHT
+                "########",   # silhouette only: no eye hole
+                "########",
+                "#..####.")
+_FSH_FISH_B = (".####..#",   # mirror of A: tail flips right,
+                "########",   # the pose swap while dangling
+                "########",
+                ".####..#")
+_FSH_WIGGLE = 5                      # frames per pose while reeled up
+
+# --- static / positional scenery (identical pixels every frame) ------------
+_FSH_ROOT = 41                       # seaweed roots (row above the sand)
+# (root col, height px, amplitude in WHOLE px, cycles/loop, sign): roots are
+# pinned (i = 0), only the bend above them moves, and only on integer cycles.
+_FSH_WEEDS = ((0, 4, 1, 1, +1), (1, 7, 2, 1, -1), (2, 5, 3, 2, +1),
+              (3, 8, 2, 2, -1), (4, 6, 1, 2, +1), (5, 9, 3, 1, -1),
+              (6, 5, 2, 1, +1), (7, 8, 3, 2, -1), (8, 6, 1, 2, +1),
+              (9, 7, 2, 2, -1), (10, 4, 1, 1, +1))
+_FSH_SAND_ROWS = (42, 43)            # perfectly static seabed
+_FSH_GRAVEL = (42, (1, 4, 7, 10))    # pebble gaps in the gravel row
+_FSH_CORAL = ((40, 0), (40, 10))     # static coral lumps on the ledge
+# glint windows live in (0.06, 0.90) -> dark at BOTH seam ends
+_FSH_GLINTS = ((6, 1, 0.06, 0.24), (9, 5, 0.14, 0.32), (12, 9, 0.20, 0.38),
+               (7, 3, 0.28, 0.46), (14, 7, 0.34, 0.52), (10, 2, 0.42, 0.60),
+               (16, 6, 0.50, 0.66), (8, 8, 0.56, 0.74), (13, 4, 0.64, 0.82),
+               (18, 10, 0.72, 0.90))
+
+def _FSH_bait_dx(f, n):
+    """Pendulum x-offset of the bait.  A*cos(2*pi*C*u) with C integer and
+    phase 0 sits at an EXTREMUM at u = 0, so the value at u = 1-1/n drifts
+    only 1.9*(1-cos(4*pi/30)) = 0.164 px and rounds to the same integer."""
     u = f / float(max(1, n))
-    return int(round(_FISHG_BAIT_AMP * math.cos(2.0 * math.pi * _FISHG_BAIT_CYC * u
-                                                + _FISHG_BAIT_PHASE)))
+    return int(round(_FSH_BAIT_AMP * math.cos(2.0 * math.pi * _FSH_BAIT_CYC * u
+                                               + _FSH_BAIT_PHASE)))
 
-
-def _bait_y(f, n):
-    """Bait top row: the jerk drops it _FISHG_NIBBLE_DROP px for exactly
-    _FISHG_NIBBLE_LEN frames -- the single bite per loop, well inside the loop
-    and far from both seam ends for every n tested (n = 30 -> frames 16..18)."""
+def _FSH_bait_y(f, n):
+    """Bait top row: baseline depth, the one 3-frame bite, then reel up,
+    hold off-canvas, let back down.  Every segment meets the next one
+    exactly (20 -> -5 -> -5 -> -5 -> 20), so the row is continuous except
+    for the declared bite pose swap; and it is 20 again for u >= 0.92,
+    i.e. from frame floor(0.92*n) to frame n-1 inclusive."""
     n = max(1, int(n))
-    i = int(round(_FISHG_NIBBLE_AT * n))
-    if i <= f < i + _FISHG_NIBBLE_LEN:
-        return _FISHG_BAIT_Y + _FISHG_NIBBLE_DROP
-    return _FISHG_BAIT_Y
-
-
-def _fish_x(f, n):
-    """Top-left column of the fish, or None when it is not in the loop.
-
-    Path: swim in from x = -6 (fully off-canvas left) to x = 1, hold still
-    beside the bait (inspection + nibble), swim back out the way it came and
-    leave frame before u = 1.  Strictly inside _FISHG_WINDOW, so frame 0 and
-    frame n-1 both show fishless water.
-    """
-    n = max(1, int(n))
-    f0, f1 = _FISHG_WINDOW
     u = f / float(n)
-    if not (f0 <= u < f1):
-        return None
-    p = (u - f0) / (f1 - f0)
-    x_in, x_hold, x_out = _FISHG_FISH_X
-    a, b = _FISHG_SWIM_F
-    if p < a:
-        x = x_in + (x_hold - x_in) * (p / a)
-    elif p < b:
-        x = x_hold
-    else:
-        x = x_hold + (x_out - x_hold) * ((p - b) / (1.0 - b))
-    return x
+    a0, a1 = _FSH_REEL
+    o1 = _FSH_OFF[1]
+    d0, d1 = _FSH_DOWN
+    if u < a0:                                   # beats 1 + 2: quiet / bite
+        y = _FSH_BAIT_Y
+        i = int(round(_FSH_BITE_AT * n))
+        if i <= f < i + _FSH_BITE_LEN:
+            y += _FSH_BITE_DROP
+        return y
+    if u < a1:                                   # beat 3: reeled UP
+        t = (u - a0) / (a1 - a0)
+        return int(round(_FSH_BAIT_Y - _FSH_TRAVEL * t))
+    if u < o1:                                   # off the top edge
+        return _FSH_Y_TOP
+    if u < d1:                                   # beat 4: let down, EMPTY
+        t = (u - d0) / (d1 - d0)
+        return int(round(_FSH_Y_TOP + _FSH_TRAVEL * t))
+    return _FSH_BAIT_Y                           # back at rest
 
+def _FSH_fish_top(f, n):
+    """Fish top row: while it is still free it sits flat beside the bait (so
+    the bite drops the BAIT onto its mouth, the fish itself never jumps);
+    once the reel starts it is hung 2 rows under the hook, which is the SAME
+    row at u = 0.40 (20 + 2 = 22) -> no positional discontinuity."""
+    if f / float(max(1, n)) < _FSH_REEL[0]:
+        return _FSH_FISH_OFF_Y
+    return _FSH_bait_y(f, n) + _FSH_DANGLE
 
-def _weed_k(w, u):
-    """Signed bend of one seaweed stalk, in WHOLE pixels, at loop phase u.
+def _FSH_fish_x(f, n):
+    """Top-left column of the fish, or None outside its own window.
 
-    T = (root col, height, amplitude, cycles, sign); the amplitude is an integer
-    number of pixels and the cosine is at its extremum at u = 0, so for
-    n >= 30 the integer returned at u = 1 - 1/n equals the one at u = 0
-    (drift A*(1-cos(2*pi*C/n)) <= 0.26 px vs a 0.5 px distance to the tie --
-    worst stalk A = 3, C = 2, n = 30).
+    While it is hooked (beat 2 and the whole reel-up) the fish RIDES the
+    pendulum: hold column = hook column - 3, which lands the hook cell on the
+    fish's top row for both wiggle poses, so it always looks attached.  The
+    ride only inherits the sway, i.e. <= 1 px/frame at n = 120.
     """
+    n = max(1, n)
+    u = f / float(n)
+    w0, w1 = _FSH_FISH_WIN
+    if not (w0 <= u < w1):
+        return None
+    hold = float(_FSH_ANCHOR + _FSH_bait_dx(f, n) - _FSH_FISH_GRIP)
+    s0, s1 = _FSH_SWIM
+    if u >= s1:
+        return hold
+    t = (u - s0) / (s1 - s0)
+    return _FSH_FISH_X_IN + (hold - _FSH_FISH_X_IN) * t
+
+def _FSH_weed_k(w, u):
+    """Signed bend of one seaweed stalk in WHOLE pixels (see _FSH_WEEDS):
+    quantised to an integer first, so the cosine drift at u = 1-1/n
+    (<= 0.26 px) stays under the half-pixel tie -> identical at both ends."""
     _root, _h, amp, cyc, sign = w
     return int(round(sign * amp * math.cos(2.0 * math.pi * cyc * u)))
 
+def _FSH_draw_fish(grid, x0, y0, sprite):
+    """Paint the 6x3 sprite with its top-left cell at (round(x0), round(y0));
+    cells off-canvas are skipped (this is how the fish exits the top edge)."""
+    rows, cols_n = grid.shape
+    for rr, pat in enumerate(sprite):
+        yi = int(round(y0)) + rr
+        if not (0 <= yi < rows):
+            continue
+        for cc, ch in enumerate(pat):
+            if ch != "#":
+                continue
+            xi = int(round(x0)) + cc
+            if 0 <= xi < cols_n:
+                grid[yi, xi] = True
 
 def fx_fishing(n_frames, **_):
-    """[PORTRAIT] [PORTRAIT] "The nibble" -- a line hangs from an off-screen angler, its
-    bait sways, one curious fish swims in, inspects, bites ONCE, and leaves.
+    """[PORTRAIT] [PORTRAIT] "Hooked" -- four beats inside one loop.
 
     Concept
-      * line     anchored at (row 0, col 5) and interpolated down to the bait,
-                so a swaying bait bends the line instead of dragging it.
-      * bait     5-px worm/hook at row 22 (24 during the bite), pendulum on
-                A*cos(2*pi*C*u) -> integer cycles per loop, seam-exact.
-      * nibble   ONE bite per loop: 3 frames at u ~ 0.52 pull the bait down 2 px
-                (a declared discrete pose swap) while the fish sits beside it.
-      * water    gravel row 42 + sand row 43 + the coral lumps are static every
-                frame; ELEVEN seaweed stalks are PINNED at their root row (41,
-                fully lit and therefore also constant) and only bend above it
-                (rotation, never translation) on integer wind cycles; TEN sparse
-                glints light up inside windows interior to the loop, i.e. they
-                are dark at BOTH seam ends.
+      * beat 1  the line hangs from (row 0, col 5) down to the bait at row 20
+                and swings on an integer-cycle pendulum; seaweed, coral and
+                sparse glints are exactly as before.
+      * beat 2  ONE fish swims in from the left between u = 0.16 and 0.26,
+                holds beside the bait and bites ONCE (3 frames, bait dropped
+                2 px onto its mouth) at u = 0.30.
+      * beat 3  HOOKED: from u = 0.40 to 0.68 the bait is reeled up 25 rows
+                (0.744 px/frame at n = 120, 0.28 of the loop > 0.25) and the
+                fish, hanging 2 rows under the hook on a 5-frame left/right
+                wiggle pose swap, is carried off the top edge with it; the
+                line shortens in sync.  Nothing is drawn in [0.68, 0.70).
+      * beat 4  from u = 0.70 to 0.92 the EMPTY line is let back down to the
+                original depth (0.947 px/frame, 0.22 of the loop), and for
+                u >= 0.92 every feed is back at its baseline: line + bait at
+                rest, no fish, seaweed/glints identical to u = 0.
 
     Loop math / seam argument
-      u = f/n_frames.  The pendulum is a cosine at phase 0, so at u = 0 it sits
-      at an extremum and the pixel at u = 1 - 1/n rounds to the same value
-      (1.9*(1-cos(4*pi/30)) = 0.164 px of drift, far from a .5 tie).  The
-      seaweed quantises its bend to a WHOLE pixel first and only then tapers it
-      down the stalk, so both seam frames feed the same integer to the tapered
-      column formula (rounding after the taper leaked 3 cells at n = 30 until
-      it was reshaped this way).  The nibble window, every glint window and the
-      fish window (0.38, 0.70) = 32% of the loop all lie strictly inside the
-      loop, so at f = 0 and f = n-1 every animated element is in its baseline
-      state -> frame n-1 == frame 0 and the seam XOR is 0 (measured: 0 cells at
-      n = 30/48/120).  Speeds at n = 120: sway <= 0.20 px/frame, seaweed tip
-      <= 1 px/frame, fish <= 0.54 px/frame (the 2 px bite is the one deliberate
-      pose swap, sanctioned by the concept); at n = 30 the fish crosses at ~2.1
-      px/frame but rule (b) only binds at n = 120.
+      All six animated feeds are pure functions of u = f/n: pendulum and
+      seaweed on integer cycles at a cosine extremum, glints only inside
+      (0.06, 0.90), fish only inside (0.16, 0.70), bite only inside
+      (0.30, 0.30+3/n), reel/down inside [0.40, 0.92].  Frame n-1 (u =
+      29/30 = 0.967 at n = 30, 0.979 at n = 48, 0.992 at n = 120) is
+      therefore in the same baseline state as frame 0 -> seam XOR = 0.
+      Speeds at n = 120: sway <= 0.20, weed tip <= 0.31, fish in <= 0.83
+      then riding the same sway (<= 1), reel 0.744, let-down 0.947
+      px/frame; the 2 px / 3-frame bite is the one declared discrete pose
+      swap.
     """
     n = max(1, int(n_frames))
     frames = []
@@ -4425,246 +4253,409 @@ def fx_fishing(n_frames, **_):
         u = f / float(n)
 
         # --- deep water backdrop: static sand + gravel + coral + swaying weeds
-        grid = np.zeros((_FISHG_ROWS, _FISHG_COLS), dtype=bool)
-        for r in _FISHG_SAND_ROWS:
+        grid = np.zeros((_FSH_ROWS, _FSH_COLS), dtype=bool)
+        for r in _FSH_SAND_ROWS:
             grid[r, :] = True
-        grid[_FISHG_GRAVEL[0], list(_FISHG_GRAVEL[1])] = False   # pebble gaps
-        for r, c in _FISHG_CORAL:
+        grid[_FSH_GRAVEL[0], list(_FSH_GRAVEL[1])] = False       # pebble gaps
+        for r, c in _FSH_CORAL:
             grid[r, c] = True
-        # seaweed: root cell fixed (i = 0), tip bends -- integer cycles, so the
-        # pose at u = 1 equals the pose at u = 0 exactly
-        for stalk in _FISHG_WEEDS:
+        for stalk in _FSH_WEEDS:
             wcol, wh = stalk[0], stalk[1]
-            # quantise the bend to a WHOLE pixel first (see _weed_k): the seam
-            # drift of a cosine at its extremum is A*(1-cos(2*pi*C/n)) = 0.26 px
-            # for the worst stalk (A=3, C=2, n=30) -- still under the half-pixel
-            # tie, so k is identical at f=0 and f=n-1 -- and the
-            # tapered column formula then gets the same input on both sides of
-            # the seam (rounding after the taper once leaked 3 cells at n=30).
-            k = _weed_k(stalk, u)
+            k = _FSH_weed_k(stalk, u)
             for i in range(wh + 1):
-                row = _FISHG_ROOT - i
+                row = _FSH_ROOT - i
                 col = wcol + int(round(k * (i / float(wh))))
-                grid[row, min(_FISHG_COLS - 1, max(0, col))] = True
+                grid[row, min(_FSH_COLS - 1, max(0, col))] = True
 
         # --- sparse water glints: on only inside their own interior window
-        for gr, gc, gs, ge in _FISHG_GLINTS:
+        for gr, gc, gs, ge in _FSH_GLINTS:
             if gs <= u < ge:
                 grid[gr, gc] = True
 
-        # --- line + bait (bend of the line follows the pendulum)
-        dx = _bait_dx(f, n)
-        by = _bait_y(f, n)
-        tx = _FISHG_ANCHOR + dx                     # where the line reaches by
-        for r in range(by):
-            t = r / float(max(1, by))
-            c = int(round(_FISHG_ANCHOR + (tx - _FISHG_ANCHOR) * t))
-            grid[r, c] = True
-        mid = tx
-        grid[by, mid] = True                       # knot
-        grid[by + 1, mid - 1:mid + 2] = True       # bait body
-        grid[by + 2, mid] = True                   # hook drop
+        # --- line from the top edge down to the bait (bent by the pendulum)
+        dx = _FSH_bait_dx(f, n)
+        by = _FSH_bait_y(f, n)
+        tx = _FSH_ANCHOR + dx
+        if by > 0:                                    # <= 0 -> fully reeled in
+            for r in range(min(by, _FSH_ROWS)):
+                t = r / float(max(1, _FSH_BAIT_Y))
+                c = int(round(_FSH_ANCHOR + (tx - _FSH_ANCHOR) * t))
+                grid[r, c] = True
+        if 0 <= by < _FSH_ROWS:
+            grid[by, tx] = True                       # knot
+        if 0 <= by + 1 < _FSH_ROWS:
+            grid[by + 1, tx - 1:tx + 2] = True        # bait body
+        if 0 <= by + 2 < _FSH_ROWS:
+            grid[by + 2, tx] = True                   # hook drop
 
-        # --- the fish (drawn over the water, either side of the bait)
-        x = _fish_x(f, n)
-        if x is not None:
-            # face right while approaching/inspecting, left while retreating
-            p = ((u - _FISHG_WINDOW[0]) /
-                 (_FISHG_WINDOW[1] - _FISHG_WINDOW[0]))
-            _draw_fish(grid, x, float(_FISHG_FISH_Y), right=(p < _FISHG_SWIM_F[1]))
+        # --- the fish: in -> bite -> dangled up and off the top edge
+        x0 = _FSH_fish_x(f, n)
+        if x0 is not None:
+            sprite = _FSH_FISH_A
+            if u >= _FSH_REEL[0] and (f // _FSH_WIGGLE) % 2:
+                sprite = _FSH_FISH_B                  # dangling wiggle
+            _FSH_draw_fish(grid, x0, float(_FSH_fish_top(f, n)), sprite)
 
-        frames.append(grid.T)
+        frames.append(grid.T)                         # physical (11, 44) layout
     return frames
-
 
 # =============================================================================
 # verification harness
 # =============================================================================
 
-
-
 # ============================================================================
 # Concept batch (landscape): composed directly on the physical 11 x 44 grid.
 # ============================================================================
 
-
 _ROWS = 11
 _COLS = 44
 
+# --------------------------------------------------------------------------
+# drwipe.py -- replacement fx_drive (first-person infinite road) and
+# fx_pinball (legible closed ball circuit).  All module-level names are new
+# and underscore-prefixed (_ROAD_*, _PB_*); no bare NAMES/COLS, no clashes
+# with led_badge.py.  Uses _ROWS/_COLS/math/np from the host module at call
+# time only.  No RNG, no text rendering.
+# --------------------------------------------------------------------------
 
-# =============================================================================
-# fx_drive -- "night drive"
-# =============================================================================
+# ==========================================================================
+# fx_drive -- first-person driver POV: an infinite road to the horizon
+# ==========================================================================
+# Layout (rows 0..10, cols 0..43) -- review: NO horizon at all, the road
+# gets the full height and the scenery moves beside it:
+#   row  0     the vanishing point (col 22) sits two rows ABOVE the panel, so
+#              the road is already 9 px wide where it enters the frame and
+#              never collapses to a degenerate tip (review: looked glitchy)
+#   every row  ONE line per side, 2 px wide, fanning from the tip to the
+#              bottom corners (half-width = TIP + 1.0 * row, so 3..13)
+#   every row  centre marking as depth-phase dashes, TOP ROW INCLUDED (the
+#              review asked for it) -- depth is row+1, so row 0 never
+#              divides by zero.  Scored: at least THREE separate marks at
+#              EVERY frame of n = 30/48/120; runs cycle
+#              [1,2,2] -> [1,1,3] -> [2,3,1]  (A = 34.25, cadence n/24 so
+#              the line walks 12-14 states instead of strobing two)
+#   shoulder   _ROAD_GAP empty columns between edge line and greenery
+#   roadside   TREES ONLY (review: drop the bushes too) -- six of them, one
+#              per 1/6 of the loop, alternating shoulders.  Each sprite is
+#              anchored to the shoulder line of its own base row, so it
+#              slides down AND outward as it comes closer and slides off the
+#              panel edge when it passes the viewer.  Spawning is pop-free --
+#              a sprite six rows tall has its top rows above the panel while
+#              its base is still at row 0 -- and exiting is pop-free because
+#              the columns walk off the frame one pixel at a time.
 
-# --- world geometry --------------------------------------------------------
-# Near hill profile: one full period per 44 columns.  The scroll schedule moves
-# exactly 44 px per loop, i.e. exactly one pattern period -> torus is exact.
-def _drive_profile():
-    """Near skyline; ground-surface rows 7..10, repeats every 44 world cols
-    (rows 0..6 stay sky - review: the horizon was eating 6 of 11 rows)."""
-    out = np.empty(_COLS, dtype=int)
-    for x in range(_COLS):
-        h = (2.0
-             + 1.5 * math.sin(2.0 * math.pi * x / _COLS)
-             + 0.9 * math.sin(4.0 * math.pi * x / _COLS + 1.1)
-             + 0.5 * math.sin(6.0 * math.pi * x / _COLS + 2.4))
-        out[x] = 10 - int(math.floor(min(4.0, max(0.0, h)) + 0.5))
-    return out
+_ROAD_VP = 22                          # vanishing point column
+_ROAD_TIP = 3                          # half-width AT row 0: the review
+#                                         wanted the top wider -- with 0 both
+#                                         2-px edge lines merged into a blob
+#                                         and pinned a blinking mark there.
+#                                         The vanishing point is effectively
+#                                         two rows above the panel.
+_ROAD_SLOPE = 1.0                      # angle, re-cut from 1.3 so the bottom
+#                                         keeps its width (hw at row 10 = 13,
+#                                         shoulders/scenery unchanged)
 
+_ROAD_GAP = 3                          # empty columns between the edge line
+#                                         and the roadside greenery (review:
+#                                         scenery sat too close to the road)
+_ROAD_A = 34.25                        # dash depth scale, SCORED over rows
+#                                         0..10 at the real cadence: >= 3
+#                                         separate marks at EVERY frame of
+#                                         n = 30/48/120 (the old rows-3..10
+#                                         window can NEVER hold 3 -- every A
+#                                         was swept), adjacent rows >= 0.12
+#                                         apart in phase (no lock-step
+#                                         blinking), seam/med <= 1.0
+_ROAD_SCEN_PER_LOOP = 2                # traversals of the fan per loop
+_ROAD_SPAN = 15                        # depth rows travelled: 0 .. 15, so an
+                                       # object has 4-5 rows to slide off the
+                                       # panel corner before it wraps to 0
 
-def _drive_far_profile():
-    """Far ridge (rows 8..9): period 22, scrolled 22 px per loop -> slower but
-    still exactly one period per loop. Kept *below* the near skyline
-    (rows 7..10) so it only shows through inside the deep valleys instead of
-    flattening the silhouette."""
-    out = np.empty(22, dtype=int)
-    for x in range(22):
-        h = (0.5
-             + 0.5 * math.sin(2.0 * math.pi * x / 22.0 + 0.7)
-             + 0.3 * math.sin(4.0 * math.pi * x / 22.0 + 2.2))
-        out[x] = 9 - int(math.floor(min(1.0, max(0.0, h)) + 0.5))
-    return out
+_ROAD_TREE = ("..#.",                  # roadside conifer, 4 wide x 6 tall.
+              ".##.",                  # 4 px, not 5: a 5-px tree forces
+              "####",                  # 0.25 phase travellers (SHIP_ROAD_GAP)
+              "####",                  # of clear shoulder and then clips
+              ".##.",                  # one column off the right edge at
+              "..#.")                  # half-width 13
 
+def _road_hw(d):
+    """Road half-width at depth d: TIP at row 0, then the constant angle."""
+    return _ROAD_TIP + int(math.floor(_ROAD_SLOPE * d + 0.5))
 
-_DRIVE_PROFILE = _drive_profile()
-_DRIVE_FAR = _drive_far_profile()
+def _road_sprite(art):
+    """(lit cells, height, width) for a sprite authored as '#'/'.' text."""
+    cells = [(dr, dc) for dr, row in enumerate(art)
+             for dc, ch in enumerate(row) if ch == "#"]
+    return cells, len(art), len(art[0])
 
-# Street lamps every 22 world columns -> two lamps per 44-px loop, screen
-# column = (world_x - scroll) mod 44, exact again at scroll = 44.
-_DRIVE_LAMPS = (0, 22)
+# (side, sprite, phase offset in cycles/loop): six trees, alternating
+# shoulders, one per 1/6 loop -> a new one starts every n/12 frames (with
+# SCEN_PER_LOOP = 2 traversals).  Same-side partners sit 1/3 apart in phase
+# = 5 depth rows: one row of vertical overlap, but five columns apart --
+# wider than the 4-px sprite, so they can never entangle.
+_ROAD_SCENERY = ((+1, _road_sprite(_ROAD_TREE), 0.0000),      # right
+                 (-1, _road_sprite(_ROAD_TREE), 0.1667),      # left
+                 (+1, _road_sprite(_ROAD_TREE), 0.3333),      # right
+                 (-1, _road_sprite(_ROAD_TREE), 0.5000),      # left
+                 (+1, _road_sprite(_ROAD_TREE), 0.6667),      # right
+                 (-1, _road_sprite(_ROAD_TREE), 0.8333))      # left
 
-# Distant clouds, world columns inside one 22-px period (tiled twice on screen).
-_DRIVE_CLOUDS = ((8, 2), (9, 2), (10, 2), (9, 1), (9, 3),
-                 (16, 2), (17, 2), (18, 2), (17, 1))
+def _road_cycles(n):
+    """Dash phase advanced per loop: a multiple of 4, ~= n/6.
 
-# Static moon (crescent) top-right, never animates -> steady, never flickers.
-_DRIVE_MOON = ((0, 42), (1, 41), (1, 42), (2, 41), (2, 42), (3, 42))
-
-# Twinkling stars: (col, row, cycles_per_loop, sign).  The state is
-# sign*cos(2*pi*k*u) > 0, so with sign = +-1 the value at the seam is
-# cos(+-2*pi*k/n) which keeps its sign for k < n/4  (n >= 30, k <= 4) -> the
-# twinkle state at i = n-1 always equals the state at i = 0.
-_DRIVE_STARS = ((5, 1, 2, 1), (13, 0, 4, -1), (17, 3, 3, 1), (28, 1, 4, 1),
-                (31, 3, 2, -1), (33, 0, 3, -1), (7, 3, 1, 1), (36, 2, 4, -1),
-                (11, 2, 2, -1), (43, 3, 2, 1))
-
-# Car sprite, rows 0..2 (row 2 = wheels), cols 0..5 (col 5 = steady headlight).
-_DRIVE_CAR = ((0, 2), (0, 3),
-              (1, 0), (1, 1), (1, 2), (1, 3), (1, 4), (1, 5),
-              (2, 0), (2, 4))
-_DRIVE_CAR_X = 19          # anchor: car occupies cols 19..24 (centre of stage)
-
-
-def _drive_smooth(t):
-    """Smoothstep, clamped: zero slope at both ends.
-
-    The scroll schedule is 44*smoothstep(u), so the last frame (u = 1 - 1/n)
-    rounds to exactly 44 = 0 mod 44 and the first frame rounds to 0: both
-    seam ends sit in the same (momentarily idle) pose, which makes the seam
-    contribution of the scroll exactly zero while still reading as natural
-    ease-in / ease-out driving.
+    * Multiple of 4 keeps ``floor(x + K)`` the same parity as ``floor(x)``,
+      so the pattern at t = 1 equals the pattern at t = 0 at ANY frame
+      count -- the seam is bit-exact, not merely small.
+    * K/n ~= 1/6 (was 1/2) is the important half: at 1/2 the line only ever
+      showed TWO states, alternating every frame -- a 9 Hz strobe which,
+      together with the degenerate tip, read as "glitchy" at the top.  At
+      1/6 the cadence walks 12-14 distinct states per cycle, so the marks
+      crawl outward for ~12 frames before repeating.
+    * Churn stays 1-2 px/frame, so the seam remains an ordinary step sitting
+      inside 2 * median.
     """
-    if t <= 0.0:
-        return 0.0
-    if t >= 1.0:
-        return 1.0
-    return t * t * (3.0 - 2.0 * t)
-
+    return 4 * max(1, int(round(n / 24.0)))
 
 def fx_drive(n_frames, **_):
-    """Night drive: a small car cruising rolling hills under the moon.
+    """First person night drive: the whole panel IS the road.
 
-    Concept
-    -------
-    A 44-px-wide periodic hill profile scrolls past while the car stays centred
-    in frame (camera follows).  The car's vertical position is the ground
-    height under its wheels, so it bobs as the terrain rolls beneath it.
-    Two street lamps stand on the profile every 22 world columns and sweep past
-    with a steady glow cell on top.  A static crescent moon and twinkling stars
-    live in the sky; a slower far ridge plus drifting clouds give a hint of
-    parallax.  Nothing flickers: the moon never changes, lamp posts, clouds and
-    ground only change when the world's scroll cadence changes them, the car
-    only changes rows when the terrain under it does, and the sole free-running
-    animation is the designed integer-cycle star twinkle.
+    No horizon and no sky any more (the review dropped both): the road is
+    born two rows ABOVE the panel -- its vanishing point sits there -- so it
+    enters the frame already 9 px wide instead of pinching to a degenerate
+    tip (the review's 'top looks glitchy'), and fans out over all eleven
+    rows.  The angle was re-cut from 1.3 to 1.0 per row so the bottom keeps
+    its width.  Each side is ONE line drawn 2 px wide (the lane lines are
+    gone), and _ROAD_GAP = 3 (really 3 now -- an off-by-one left only 2)
+    empty columns stand between the road and its greenery.  The centre
+    marking is 1 px wide, runs the WHOLE road including the top row, and
+    shows AT LEAST THREE separate marks at every instant: A = 34.25 was
+    scored over rows 0..10 at the real cadence (no other value holds 3+
+    there), so the runs cycle [1,2,2] -> [1,1,3] -> [2,3,1] instead of the
+    old solid-blob pairing, and they migrate outward as they come at the
+    viewer.  Six trees (the bushes are gone, per review) slide down both
+    shoulders, past the viewer and off the sides of the panel.
 
     Loop math / seam argument
     -------------------------
-    * Scroll offsets: ``off = round(44 * smoothstep(u))`` (near layer) and
-      ``off2 = round(22 * smoothstep(u))`` (far layer).  At ``u = 0`` both are
-      0; at ``u = 1 - 1/n`` smoothstep is within ``3/n^2`` of 1, so
-      ``44*3/n^2 <= 0.15`` for n = 30..120 -> both round to one full period
-      (44 and 22), i.e. back to 0 mod the pattern period.  Hence frame n-1 is
-      pixel-identical in every scroll-driven layer to frame 0: the scroll
-      contributes **0 px** of seam.
-    * Stars: state = ``sign*cos(2*pi*k*u) > 0`` with integer ``k <= 4``.  Over
-      the seam the argument moves only ``2*pi*k/n < pi/2`` (for n >= 30,
-      k <= 4), so the sign can never flip across the loop point -> identical
-      at both seam ends.
-    * Car height, lamp screen columns, cloud columns are all derived from those
-      two offsets, so they inherit the same guarantee.
-    * Total scroll per loop (44 px) equals exactly one profile period, so even
-      the mid-loop viewport is seamless by construction (torus).
-    * Motion at n_frames = 120: smoothstep peaks at 1.5x the mean, i.e.
-      44*1.5/120 = 0.55 px/frame -> rounded steps are always 0 or 1 px.
-    * Never blank: ground band + car + moon are drawn unconditionally.
+    * The road fan is the only bit-identical content: both edge lines over
+      all eleven rows plus the empty shoulder gap.  Nothing else is static
+      and nothing is random, so there is no flicker anywhere -- only ordered
+      motion (no static marking stretch anymore; every row moves).
+    * Dash state is ``floor(A/(row+1) + i*K/n) % 2`` with ``K = _road_cycles(n)``
+      an integer multiple of 4 (A = 34.25 and K were chosen by scoring every
+      candidate against "3+ separate marks at EVERY frame of 30/48/120" plus
+      a minimum 0.12 phase spread between neighbouring rows so no two
+      adjacent rows can blink in lock-step -- never by eye).  Stepping
+      i to i+1 changes the argument by
+      K/n (an ordinary step); stepping i from n-1 to 0 is equivalent to
+      i = n, i.e. the argument grows by exactly the same K/n modulo K, and
+      ``floor(x+K)`` differs from ``floor(x)`` by exactly K, which is even,
+      so the dash parity at t = 1 equals the parity at t = 0.
+    * Scenery state is ``frac(2i/n + offset)`` -> phase advance over the loop
+      is exactly 2 (an integer), so the array at i = n equals the array at
+      i = 0, and frame n is picture-identical to frame 0.  The seam delta is
+      therefore one ordinary frame step ~= the median delta.
+    * Speed at n_frames = 120: scenery walks 15 depth rows over n/2 frames
+      = 0.25 rows/frame, and at slope 1.0 that is also 0.25 column px/frame
+      at the shoulders -> comfortably under 1 px.  The dash rows are the documented perspective exception (they
+      exist to pick up speed, ~0.7 rows/frame at row 7 to ~2 at row 10).
+    * Never blank: the two edge lines are drawn unconditionally for every row.
     """
+    n = int(n_frames)
+    if n < 1:
+        n = 1
+    k = _road_cycles(n)                        # integer, multiple of 4
     frames = []
-    for i in range(n_frames):
-        u = i / float(n_frames)
-        s = _drive_smooth(u)
-        off = int(math.floor(s * 44.0 + 0.5))      # near layer, period 44
-        off2 = int(math.floor(s * 22.0 + 0.5))     # far  layer, period 22
+    for i in range(n):
+        phase = (i * k) / float(n)
         g = np.zeros((_ROWS, _COLS), dtype=bool)
 
-        # --- far ridge (slow parallax) + its two cloud copies ---------------
-        for x in range(_COLS):
-            g[_DRIVE_FAR[(x + off2) % 22]:, x] = True
-        for (wx, ry) in _DRIVE_CLOUDS:
-            base = (wx - off2) % 22                 # screen col in one period
-            for xx in (base, base + 22):            # tile it over the 44 cols
-                g[ry, xx] = True
+        # --- road: the fan itself (static, every row) ----------------------
+        for R in range(_ROWS):
+            hw = _road_hw(R)
+            g[R, max(0, _ROAD_VP - hw - 1):_ROAD_VP - hw + 1] = True
+            g[R, _ROAD_VP + hw:_ROAD_VP + hw + 2] = True
 
-        # --- near hills: solid silhouette down to the bottom row ------------
-        for x in range(_COLS):
-            g[_DRIVE_PROFILE[(x + off) % _COLS]:, x] = True
+        # --- centre marking: several separate marks, TOP ROW INCLUDED -------
+        # (no solid stretch: a solid run read as 'one long line' and a lone
+        #  blink as 'one short line'.  A = 34.25 keeps >= 3 runs at EVERY
+        #  frame, and depth = row + 1 means row 0 -- the road's top, which
+        #  the review asked to extend the marks to -- is marked as well.)
+        for R in range(_ROWS):
+            if int(math.floor(_ROAD_A / (R + 1) + phase)) % 2 == 0:
+                g[R, _ROAD_VP] = True
 
-        # --- static moon ----------------------------------------------------
-        for (r, c) in _DRIVE_MOON:
-            g[r, c] = True
-
-        # --- twinkling stars (integer cycles per loop) ---------------------
-        for (cx, ry, k, sign) in _DRIVE_STARS:
-            if sign * math.cos(2.0 * math.pi * k * u) > 0.0:
-                g[ry, cx] = True
-
-        # --- street lamps: pole + a steady glow cell, riding the profile ----
-        for wx in _DRIVE_LAMPS:
-            x = (wx - off) % _COLS
-            t = _DRIVE_PROFILE[(x + off) % _COLS]
-            for dy in (1, 2, 3):                    # post (t-1 .. t-3)
-                g[t - dy, x] = True
-            g[t - 4, x] = True                      # lamp glow on top
-
-        # --- the car: centred horizontally, feet on the local ground --------
-        # sample ALL SIX wheel columns and take the highest (smallest row)
-        # ground under the car: riding the local crest means the sprite can
-        # never sink below a local hill (review caught the two-column sample
-        # burying the body in the silhouette row 7)
-        wl = min(_DRIVE_PROFILE[(cx + off) % _COLS]
-                 for cx in range(_DRIVE_CAR_X, _DRIVE_CAR_X + 6))
-        bottom = wl                                  # wheels touch the soil
-        for (dr, dc) in _DRIVE_CAR:
-            g[bottom - 2 + dr, _DRIVE_CAR_X + dc] = True
+        # --- roadside trees (sorted so nothing is drawn 'under') -----------
+        v0 = (_ROAD_SCEN_PER_LOOP * i) / float(n)
+        for (side, sprite, off) in _ROAD_SCENERY:
+            cells, h, w = sprite
+            base = int(round(_ROAD_SPAN * ((v0 + off) % 1.0)))
+            hw = _road_hw(base)
+            if side < 0:
+                # edge sits at cols (VP-hw-1, VP-hw): the rightmost cell must
+                # clear BOTH edge cells plus GAP empty columns -> VP-hw-2-GAP
+                # (the old -1-GAP left only 2 empties, not the promised 3)
+                x0 = (_ROAD_VP - hw - 2 - _ROAD_GAP) - (w - 1)   # RIGHT cell
+            else:
+                x0 = _ROAD_VP + hw + 2 + _ROAD_GAP               # LEFT cell
+            top = base - (h - 1)
+            for (dr, dc) in cells:
+                rr, cc = top + dr, x0 + dc
+                if 0 <= rr < _ROWS and 0 <= cc < _COLS:
+                    g[rr, cc] = True
 
         frames.append(g)
     return frames
 
+# ==========================================================================
+# fx_pinball -- legible closed ball circuit on the 44x11 stage
+# ==========================================================================
+# Hand-authored circuit, 120 nodes, in story order:
+#   plunger/launch lane at col 41 (ball starts at (9,41) and shoots up),
+#   across the top (row 1) leftwards, a zigzag that dives through each of
+#   the three bumpers (right -> centre -> left) and also arcs down at eight
+#   in-between columns, a banking drop down the left into row 7, a run right
+#   to the drain, reaching row 9, and the two flippers snapping up exactly
+#   for the frames the ball is inside that drain zone; then the batted ball
+#   runs back along the bottom to the plunger lane and the loop closes.
+
+_PB_BUMPERS = ((3, 32), (3, 21), (3, 10))     # visited right -> centre -> left
+_PB_ARCS = (37, 34, 30, 27, 24, 19, 16, 13)   # extra zigzag dives (row 1->3->1)
+_PB_LANE = 41                                  # plunger lane column
+_PB_DIVIDER = (40, 2, 7)                       # lane divider: col 40, rows 2..7
+_PB_DRAIN_GAP = tuple(range(17, 27))           # open drain in the bottom wall
+_PB_GUARD = (7, 16, 26)                        # flipper window: row >= 7 and
+                                               # 16 <= col <= 26 (13 nodes)
+
+# Flipper poses.  Rest sits inside the drain gap (drain reads as cols 19..24),
+# up pivots one row into the mouth -- a pure pose change, never a flicker.
+_PB_FLIP_REST = ((10, 17), (10, 18), (10, 25), (10, 26))
+_PB_FLIP_UP = ((9, 17), (9, 18), (9, 25), (9, 26))
+
+def _pb_build_path():
+    """Ordered node list; every step (and the closing step) is exactly 1 px."""
+    path = []
+    # 1. plunger lane: bottom-right corner, shoots straight up
+    for r in range(9, 0, -1):
+        path.append((r, _PB_LANE))
+    # 2. top run right -> left along row 1 with the zigzag dives
+    bumpers = set(c for (_r, c) in _PB_BUMPERS)
+    for c in range(40, 9, -1):
+        path.append((1, c))
+        if c in bumpers:
+            path += [(2, c), (3, c)]                   # dive THROUGH the bumper...
+            if c != _PB_BUMPERS[-1][1]:
+                path += [(2, c), (1, c)]               # ...and surface again
+        elif c in _PB_ARCS:
+            path += [(2, c), (3, c), (2, c), (1, c)]   # arc, no contact
+    # the last bumper dive stays under: the run continues into the drop
+    # 3. banking drop into the mid lane (row 7)
+    path += [(4, 10), (5, 10), (6, 10), (7, 10)]
+    path += [(7, c) for c in range(11, 18)]
+    # 4. descend to the drain, ball lands on row 9
+    path += [(8, 17), (9, 17)]
+    path += [(9, c) for c in range(18, 28)]            # drain run -> flipper bats
+    # 5. batted back along the bottom toward the plunger lane
+    path.append((8, 27))
+    path += [(8, c) for c in range(28, 41)]
+    path.append((9, 40))                               # 1 px from path[0] = (9,41)
+    return tuple(path)
+
+_PB_PATH = _pb_build_path()
+
+def _pb_static():
+    """Perimeter walls, open drain and the launch-lane divider: never change."""
+    f = np.zeros((_ROWS, _COLS), dtype=bool)
+    f[0, :] = True
+    f[_ROWS - 1, :] = True
+    f[_ROWS - 1, list(_PB_DRAIN_GAP)] = False
+    f[:, 0] = True
+    f[:, _COLS - 1] = True
+    col, r0, r1 = _PB_DIVIDER
+    f[r0:r1 + 1, col] = True
+    return f
+
+_PB_STATIC = _pb_static()
+
+def _pb_bumper_cells():
+    """The steady 5-pixel plus of each bumper (subset of its flash block)."""
+    cells = []
+    for r, c in _PB_BUMPERS:
+        cells.append(((r, c), (r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1)))
+    return tuple(cells)
+
+_PB_BUMPER_CELLS = _pb_bumper_cells()
+
+def _pb_guard(r, c):
+    """Flippers are up exactly while the ball is in the drain zone."""
+    row_min, c0, c1 = _PB_GUARD
+    return bool(r >= row_min and c0 <= c <= c1)
+
+def fx_pinball(n_frames, **_):
+    """Mini pinball table: plunger, top zigzag, three bumpers, drain, flippers.
+
+    Concept
+    -------
+    A closed, hand-authored 120-node circuit (module constant _PB_PATH) that
+    a viewer can follow: the ball is launched up the bottom-right plunger
+    lane, crosses the top, dives through each of the three bumpers in turn
+    (the 3x3 contact flash therefore always overlaps the ball), banks down
+    the left into the mid lane, drops into the drain where both flippers
+    snap up for exactly the frames the ball is there and bat it back along
+    the bottom to the plunger lane -- then the loop closes.
+
+    Loop math / seam argument
+    -------------------------
+    * Node index ``k = (i * L) // n_frames`` with ``L = 120``: at
+      n_frames = 120 every frame is exactly one path node, so the ball
+      advances exactly 1 px per frame; ``k(i+n) == k(i) mod L`` exactly, so
+      frame n reproduces frame 0 picture-for-picture.
+    * Seam: ``k(n-1) = 120 - ceil(120/n)``, i.e. the last frame sits
+      `ceil(120/n)` ordinary nodes before path[0], and path[-1] (9,40) is
+      itself exactly one pixel from path[0] (9,41) -- the wrap is an
+      ordinary step of the same size as every other step.
+    * Bumper flash = ball within Chebyshev distance 1 of the bumper centre:
+      exactly 9 nodes per loop -> 9/120 flashed frames (one contact flash per
+      bumper approach-and-leave, always on real contact).
+    * Flipper pose = _pb_guard(): exactly 13 nodes -> 13/120 raised frames,
+      one decisive raise and one lower per loop, far from the seam.
+    * Walls, drain, divider and unlit bumpers come from _PB_STATIC, drawn
+      identically every frame -> static scenery never flickers; the ball is
+      drawn last so every overlap (ball on bumper / on flipper) is explicit.
+      Blanks are impossible (the frame always contains the walls).
+    """
+    n = int(n_frames)
+    if n < 1:
+        n = 1
+    path = _PB_PATH
+    L = len(path)
+    out = []
+    for i in range(n):
+        r, c = path[(i * L) // n]
+        f = _PB_STATIC.copy()
+        # bumpers: steady plus, 3x3 block only on contact (plus is a subset)
+        for bumper, cells in zip(_PB_BUMPERS, _PB_BUMPER_CELLS):
+            br, bc = bumper
+            lit = abs(r - br) <= 1 and abs(c - bc) <= 1
+            if lit:
+                for dr in (-1, 0, 1):
+                    for dc in (-1, 0, 1):
+                        f[br + dr, bc + dc] = True
+            else:
+                for cr, cc in cells:
+                    f[cr, cc] = True
+        # flippers: pose only (rest / up), driven by the ball cell
+        for fr, fc in (_PB_FLIP_UP if _pb_guard(r, c) else _PB_FLIP_REST):
+            f[fr, fc] = True
+        f[r, c] = True                              # the ball, always on top
+        out.append(f)
+    return out
 
 # =============================================================================
 # fx_ufo -- "landscape abduction gag"
 # =============================================================================
 
-_UFO_GROUND = 9                 # ground band = rows 9 and 10 (always solid)
+_UFO_GROUND = 10                # ground = ONE filled row (row 10) - review:
 
 # Timeline of the whole event, all strictly inside (0, 1):
 _UFO_T_IN0, _UFO_T_IN1 = 0.06, 0.30     # saucer slides in from the left edge
@@ -4674,15 +4665,16 @@ _UFO_T_ABS0 = 0.54                       # cow starts shrinking into the saucer
 _UFO_T_GONE = 0.58                       # cow fully gone
 _UFO_T_OUT0, _UFO_T_OUT1 = 0.58, 0.96    # saucer accelerates off the right
 _UFO_X_START, _UFO_X_HOVER, _UFO_X_END = -12.0, 2.0, 46.0
-_UFO_LIFT_ROWS = 3                       # feet leave the ground by three rows
+_UFO_LIFT_ROWS = 2                       # feet leave the ground by two rows:
+#                                         # the hull underside row ate one of
+#                                         # them, the head stops flush under it
 _UFO_BEAM_P = 0.55              # per-cell dither probability, re-rolled/frame
-_UFO_EXHAUST_P = 0.50           # thruster shimmer under the hull, same trick
 _UFO_SEED = 4407                # fixed seed base; frame index is added to it
 
 # Static scenery -- identical pixels frame to frame, never flickers.
 _UFO_STARS = ((6, 1), (17, 2), (25, 1), (31, 0), (37, 2), (42, 1),
               (11, 3), (20, 3))
-_UFO_TUFTS = ((8, 14), (8, 20), (8, 30), (8, 31), (8, 32), (8, 38))
+_UFO_TUFTS = ((9, 14), (9, 20), (9, 30), (9, 31), (9, 32), (9, 38))
 
 # Cow sprite (anchored left-of-centre, bottom row = row 8 while grazing).
 _UFO_COW_BODY = ((0, 1), (0, 2), (0, 3),                     # back
@@ -4691,34 +4683,44 @@ _UFO_COW_BODY = ((0, 1), (0, 2), (0, 3),                     # back
 _UFO_COW_HEAD_DOWN = ((2, 5), (2, 6))     # muzzle at the grass, grazing
 _UFO_COW_HEAD_UP = ((1, 6), (0, 6))       # head raised (chew cycle)
 _UFO_COW_X = 3                            # left column of the cow
-_UFO_COW_BOTTOM = 8                       # resting on ground row 9
+_UFO_COW_BOTTOM = 9                       # rests on ground row 10
 
-# Saucer sprite (9 wide, 3 tall: antenna, dome, hull) -- three rows only, so
-# the cow lifted to rows 3..5 stops right underneath the hull and never
-# merges into it.
-_UFO_SAUCER = ((0, 4),
-               (1, 3), (1, 4), (1, 5),
-               (2, 0), (2, 1), (2, 2), (2, 3), (2, 4),
-               (2, 5), (2, 6), (2, 7), (2, 8))
-
+# Saucer sprite (11 wide x 5 tall = 27 px, up from 9x3/13 px): beacon,
+# 1-3-5 stepped DOME, a full-width hull and a TAPERED understide.  A dome
+# narrower than the hull plus a hull that is a lens rather than a flat bar =
+# the two cues that make a saucer read.  The taper is the row the review freed
+# by halving the ground; the old thruster shimmer (a fuzzy dither blob under
+# the hull, review: "looks weird") is gone -- the sprite carries the shape.
+# Underside bottom = row 4, so the cow lifted to rows 5..7 stops just
+# underneath it and never merges into it.
+_UFO_SAUCER_W = 11
+_UFO_SAUCER = ((0, 5),                                  # beacon / antenna
+               (1, 4), (1, 5), (1, 6),                  # dome top
+               (2, 3), (2, 4), (2, 5), (2, 6), (2, 7),  # dome base
+               (3, 0), (3, 1), (3, 2), (3, 3), (3, 4),  # hull
+               (3, 5), (3, 6), (3, 7), (3, 8), (3, 9),
+               (3, 10),
+               (4, 2), (4, 3), (4, 4), (4, 5),          # understide taper
+               (4, 6), (4, 7), (4, 8))
 
 def _ufo_round(x):
     return int(math.floor(x + 0.5))
-
 
 def fx_ufo(n_frames, **_):
     """Landscape abduction gag: a saucer beams up a grazing cow and leaves.
 
     Concept
     -------
-    Ground line near the bottom with static tufts and a static star field.  A
-    cow grazes at a fixed spot left-of-centre (cols 3..9) for the first part of
-    the loop, chewing its head up and down.  A saucer enters from the left
-    edge, hovers over the cow, opens a *dithered* beam cone (every interior
-    cell is re-rolled each frame from a fixed seed, so the beam shimmers),
-    lifts the cow three rows until its head almost touches the hull, drops the
-    last cells of the cow one by one, switches the beam off and then
-    accelerates out of the RIGHT edge before u reaches 1.  From u = 0.96 the
+    A ONE-row ground line (row 10) with static tufts on it and a static star
+    field -- the row the old two-row band used to squat on is sky now, and the
+    review spent it on the saucer (9x3/13 px -> 11x5/27 px: stepped dome,
+    full-width hull, tapered underside).  A cow grazes at a fixed spot left-of-centre (cols
+    3..9) for the first part of the loop, chewing its head up and down.  A
+    saucer enters from the left edge, hovers over the cow, opens a *dithered*
+    beam cone (every interior cell is re-rolled each frame from a fixed seed,
+    so the beam shimmers), lifts the cow two rows until its head almost
+    touches the hull, drops the last cells of the cow one by one, switches the
+    beam off and then accelerates out of the RIGHT edge before u reaches 1.  From u = 0.96 the
     frame is quiet: ground, tufts, stars -- no cow, no saucer, no beam.
 
     Loop math / seam argument
@@ -4734,13 +4736,16 @@ def fx_ufo(n_frames, **_):
       u -> 1 therefore contains only ground/stars, exactly as concepted.
     * Seam content = the cow (13 px); everything else is identical across the
       seam because ground, tufts and stars are static and the saucer is off
-      screen.  Median churn is carried by the beam (36 cone cells, ~55% lit,
-      re-rolled every frame -> ~18 px/frame), the transit thruster shimmer
-      (~4 px) and the moving saucer (~7 px), which keeps seam <= 2*med.
+      screen.  All scenery rows were re-anchored to the single ground row:
+      tufts 8->9, cow bottom 8->9, beam top 4->5 (hull underside row),
+      cone centre +4->+5 (saucer grew to 11 wide).  Median churn is carried by
+      the beam (cone cells, ~55% lit, re-rolled every frame -> ~15+ px/frame)
+      and the moving saucer (27 px sprite), which keeps seam <= 2*med; the
+      bowing-out transition and the absorption are the big single frames.
     * Motion at n_frames = 120: exit leg is 44 px over 0.38*120 = 45.6 frames
       (0.97 px/frame < 1) and the entry leg is a smoothstep whose peak slope is
-      0.73 px/frame -> rounded steps are 0 or 1 px.  The lift is 3 rows over
-      28.8 frames (0.10 px/frame).
+      0.73 px/frame -> rounded steps are 0 or 1 px.  The lift is 2 rows over
+      28.8 frames (0.07 px/frame).
     * Determinism: the beam uses ``np.random.default_rng(_UFO_SEED + frame)``.
     * Never blank: ground band + stars are drawn before anything else.
     """
@@ -4777,20 +4782,14 @@ def fx_ufo(n_frames, **_):
             rng = np.random.default_rng(_UFO_SEED + i)
             rows = np.arange(_ROWS)[:, None]
             cols = np.arange(_COLS)[None, :]
-            top = sy + 3                                   # hugs the hull bottom
-            depth = (_UFO_GROUND - 1) - top                # 5 px, row 9 is dirt
+            top = sy + 5                                   # hugs hull underside
+            depth = (_UFO_GROUND - 1) - top                # rows 5..9 are air
             cone = ((rows >= top) & (rows < _UFO_GROUND) &
-                    (np.abs(cols - (sx + 4)) <= 1.5 + 2.5 * (rows - top) / depth))
+                    (np.abs(cols - (sx + 5)) <= 1.5 + 2.5 * (rows - top) / depth))
             g |= cone & (rng.random((_ROWS, _COLS)) < _UFO_BEAM_P)
 
-        # --- thruster shimmer while the saucer is only travelling -----------
-        if (-9 < sx < _COLS and
-                (u < _UFO_T_BEAM0 or u >= _UFO_T_BEAM1)):
-            rng = np.random.default_rng(_UFO_SEED + 9000 + i)
-            for r in (sy + 3, sy + 4):
-                for c in range(sx + 2, sx + 6):
-                    if 0 <= r < _ROWS and 0 <= c < _COLS and rng.random() < _UFO_EXHAUST_P:
-                        g[r, c] = True
+        # (no thruster shimmer here: it read as fuzz, and its two rows now
+        #  belong to the tapered hull underside above)
 
         # --- the cow --------------------------------------------------------
         if u < _UFO_T_GONE:
@@ -4800,7 +4799,7 @@ def fx_ufo(n_frames, **_):
             head = _UFO_COW_HEAD_DOWN if math.cos(4.0 * math.pi * u) > 0.0 \
                 else _UFO_COW_HEAD_UP
             cells = list(_UFO_COW_BODY) + list(head)
-            # lift: 0 rows, then up to 3 rows between u = 0.30 and u = 0.54
+            # lift: 0 rows, then up to 2 rows between u = 0.30 and u = 0.54
             if u <= _UFO_T_LIFT0:
                 lift = 0
             elif u >= _UFO_T_LIFT1:
@@ -4823,7 +4822,7 @@ def fx_ufo(n_frames, **_):
                     g[rr, cc] = True
 
         # --- saucer on top (antenna light blinks on an integer cadence) -----
-        if -9 < sx < _COLS:
+        if -11 < sx < _COLS:
             beacon = math.cos(6.0 * math.pi * u) > 0.0     # 3 cycles / loop
             for (dr, dc) in _UFO_SAUCER:
                 if dr == 0 and dc == 4 and not beacon:
@@ -4834,7 +4833,6 @@ def fx_ufo(n_frames, **_):
 
         frames.append(g)
     return frames
-
 
 # =============================================================================
 # fx_jelly -- "jellyfish drift"
@@ -4874,7 +4872,6 @@ _JELLY_BUB_TOP, _JELLY_BUB_BOT = 1, 9     # rows a bubble may occupy
 # and are therefore safe for every k <= 3 and every n >= 30.  Different k
 # values keep the two cadences out of phase with each other.
 
-
 def _jelly_on(u, k, phi):
     """True when an integer-cycle cosine is in its bright half.
 
@@ -4884,7 +4881,6 @@ def _jelly_on(u, k, phi):
     """
     return math.cos(2.0 * math.pi * k * u + phi) > 0.0
 
-
 def _jelly_smooth(t):
     """Smoothstep on [0,1]; identical seam hold argument as _drive_smooth."""
     if t <= 0.0:
@@ -4893,10 +4889,8 @@ def _jelly_smooth(t):
         return 1.0
     return t * t * (3.0 - 2.0 * t)
 
-
 def _jelly_round(x):
     return int(math.floor(x + 0.5))
-
 
 def _jelly_paint(g, cx, cy, open_bell, tail_len, tail_shift):
     """Draw one jellyfish (bell + trailing tentacles) at centre column cx."""
@@ -4914,7 +4908,6 @@ def _jelly_paint(g, cx, cy, open_bell, tail_len, tail_shift):
             cc = cx + st + (tail_shift if t % 2 == 0 else 0)
             if 0 <= rr < _ROWS and 0 <= cc < _COLS:
                 g[rr, cc] = True
-
 
 def fx_jelly(n_frames, **_):
     """Jellyfish drift: two jellies pulsing gently while wrapping the edges.
@@ -4994,7 +4987,6 @@ def fx_jelly(n_frames, **_):
         frames.append(g)
     return frames
 
-
 # =============================================================================
 # verification harness
 # =============================================================================
@@ -5003,7 +4995,6 @@ def _draft_show(tag, frame):
     print(tag)
     for row in frame:
         print("".join("#" if v else "." for v in row))
-
 
 def _draft_metrics(name, fn, n):
     frames = fn(n)
@@ -5023,520 +5014,630 @@ def _draft_metrics(name, fn, n):
           f"maxxor={mx} blanks={blanks}")
     return med, seam, ratio, mx, blanks
 
+# ===================================================================== fx ===
+# fx_skate - one-floor skate trick pass
+# =====================================================================
 
+_SKT_ROWS = 11
+_SKT_COLS = 44
+_SKT_CENTER = 21                 # camera-fixed board column
+_SKT_FLOOR = 10                  # THE floor: one filled row, static
+_SKT_DECK = 8                    # deck row while rolling (wheels row 9)
+_SKT_SCROLL = 44                 # world px travelled per loop
+_SKT_WORLD = 44                  # world pattern period == scroll -> exact seam
+_SKT_X0 = 15                     # art local col j -> abs col 15 + j (j 6 == 21)
 
+# ---- obstacles: three widths in one 44 px world --------------------------
+# Order of encounter by increasing wx (dx decreases as the world scrolls):
+#   box  (w 3, 2 rows tall)  ollie
+#   ledge(w 5, 1 row tall)   short hop
+#   rail (w 7, bar on posts) kickflip
+_SKT_BOX_X = 4
+_SKT_LEDGE_X = 17
+_SKT_RAIL_X = 31
+_SKT_OBSTACLES = ((_SKT_BOX_X, "box"), (_SKT_LEDGE_X, "ledge"),
+                  (_SKT_RAIL_X, "rail"))
+_SKT_WIDTH = {"box": 3, "ledge": 5, "rail": 7}
+# tall obstacles need the deck clear before they touch the wheels; the low
+# ledge only needs the wheels clear, so its take-off profile differs.
+_SKT_TALL = {"box": True, "ledge": False, "rail": True}
+_SKT_START = {"box": 3, "ledge": 3, "rail": 3}   # first dx of the trick
+# last dx carrying a non-roll pose (landing is one step beyond it)
+_SKT_END = {"box": -4, "ledge": -5, "rail": -8}
 
-# --------------------------------------------------------------------------
-# fx_pinball helpers and module state (all underscore-prefixed, paste-safe)
-# --------------------------------------------------------------------------
+_SKT_LEG_K = 15                   # stance cadence cycles/loop (ODD -> seam)
+_SKT_ARM_K = 9                    # arm cadence cycles/loop (ODD -> seam)
+_SKT_LEAN_K = 13                  # upper-body lean cycles/loop (ODD -> seam)
+_SKT_HEAD_K = 11                  # head-check cadence (ODD -> seam)
+# trailing wind dashes: K-1 must vanish modulo the sweep period (4), so the
+# last frame holds the same streak position as the first -> seam stays exact.
+_SKT_WIND_K = 25
+_SKT_WIND_SWEEP = (0, 1, 2, 1)    # |delta| <= 1 px per frame, wraps back to 0
 
-_PINBALL_EXIT_GAP = tuple(range(19, 25))    # open gate in the top wall = exit lane
-_PINBALL_DRAIN_GAP = tuple(range(17, 27))   # open drain in the bottom wall
+def _skt_dx(col):
+    """Signed leading-edge offset from the board column, in [-22, 21]."""
+    return ((col - _SKT_CENTER) + 22) % _SKT_COLS - 22
 
-# three round bumpers in the upper half; centre = plus shape hitter.
-# Sitting at row 3 their top pixel is row 2: the row-1 top sweep brushes them
-# (Chebyshev distance 1 -> contact) while rows 5+ (mid lane) stay 2 px clear,
-# so each bumper flashes exactly once per loop and only on real contact.
-_PINBALL_BUMPERS = ((3, 10), (3, 21), (3, 32))
+def _skt_obstacle_cells(col, kind):
+    """Cells of one obstacle whose leading edge sits at panel column ``col``.
 
-
-def _pinball_bumper_cells():
-    """The 5-pixel plus that reads as a round bumper on an 11-row board."""
-    cells = []
-    for r, c in _PINBALL_BUMPERS:
-        cells.append(((r, c), (r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1)))
-    return tuple(cells)
-
-
-_PINBALL_BUMPER_CELLS = _pinball_bumper_cells()
-
-# Flipper geometry.  Row 10 is walled except cols 17..26, so the tips that sit
-# at cols 17/18 and 25/26 really are in the open drain mouth and stay visible.
-_PINBALL_FLIP_REST = (
-    (9, 15), (9, 16), (10, 17), (10, 18),      # left flipper, angled down
-    (9, 28), (9, 27), (10, 26), (10, 25),      # right flipper, mirrored
-)
-_PINBALL_FLIP_UP = (
-    (8, 15), (8, 16), (9, 17), (9, 18),        # left flipper pivots up
-    (8, 28), (8, 27), (9, 26), (9, 25),        # right flipper, mirrored
-)
-
-# The deterministic circuit.  Order matters:
-#  top sweep left->right (row 1 brushes all three bumpers, with four bank
-#  dips to row 2 between them), down the right wall (four dips to row 7),
-#  mid lane right->left (guard arms while entering the drain columns), dive to
-#  row 9 above the open drain, rebound up-left (guard releases), mid lane to
-#  the left wall (four more dips), bank up, close the loop.
-# Invariant: total length <= 120 nodes, so at n_frames = 120 the index
-# (i * L) // n_frames never advances by more than one node (1 px) per frame.
-_PINBALL_WAYPOINTS = (
-    (1, 3),                                   # u = 0 seam cell: top-left
-    (1, 4), (2, 4), (2, 7), (1, 7),           # bank dip, clear of the bumpers
-    (1, 14), (2, 14), (2, 17), (1, 17),
-    (1, 24), (2, 24), (2, 27), (1, 27),
-    (1, 35), (2, 35), (2, 38), (1, 38),
-    (1, 41),                                  # bank off the top-right corner
-    (6, 41),                                  # down the right wall
-    (6, 40), (7, 40), (7, 37), (6, 37),       # mid-lane dips (row 6 <-> 7)
-    (6, 36), (7, 36), (7, 33), (6, 33),
-    (6, 32), (7, 32), (7, 29), (6, 29),
-    (6, 28), (7, 28), (7, 25), (6, 25),
-    (6, 24),                                  # guard arms at col 24
-    (9, 21),                                  # deepest point, above the drain
-    (6, 18),                                  # rebound; guard releases
-    (6, 17), (7, 17), (7, 14), (6, 14),
-    (6, 13), (7, 13), (7, 10), (6, 10),
-    (6, 9), (7, 9), (7, 6), (6, 6),
-    (6, 5), (7, 5), (7, 4), (6, 4),
-    (1, 4),                                   # bank up the left wall
-    (1, 3),                                   # closes the loop (duplicate)
-)
-
-
-def _pinball_walk(a, b):
-    """Unit-step (axis-aligned only) Manhattan staircase from a to b.
-
-    Steps are interleaved proportionally so diagonals look like 8-connected
-    billiard banks but each individual frame advances exactly one pixel in a
-    single axis -- that is what makes "no element moves > 1 px per frame"
-    hold even with both x and y changing along a diagonal leg.
-    Overlays ``a`` exclusive, ``b`` inclusive.
+    Drawn on the torus (col + k) % 44, so a world step of one pixel is always
+    a one pixel shift of the drawn shape - no teleport at the panel edges.
     """
-    (r0, c0), (r1, c1) = a, b
-    dr, dc = r1 - r0, c1 - c0
-    ar, ac = abs(dr), abs(dc)
-    sr = (dr > 0) - (dr < 0)
-    sc = (dc > 0) - (dc < 0)
-    r, c = r0, c0
-    out = []
-    for _ in range(ar + ac):
-        done_r, done_c = abs(r - r0), abs(c - c0)
-        if ar == 0:
-            take_c = True
-        elif ac == 0:
-            take_c = False
-        else:                       # whoever lags its share of the leg
-            take_c = done_c * ar < done_r * ac
-        if take_c:
-            c += sc
+    w = _SKT_WIDTH[kind]
+    if kind == "box":                       # 3 x 2 block, rows 8 and 9
+        return [(r, (col + k) % _SKT_COLS)
+                for k in range(w) for r in (8, 9)]
+    if kind == "rail":                      # bar on row 8 + two posts on 9
+        cells = [(8, (col + k) % _SKT_COLS) for k in range(w)]
+        cells += [(9, col % _SKT_COLS), (9, (col + w - 1) % _SKT_COLS)]
+        return cells
+    return [(9, (col + k) % _SKT_COLS) for k in range(w)]   # low ledge
+
+# ---- trick choreography ---------------------------------------------------
+# Keyed by dx of the obstacle's LEADING edge, so every obstacle fires from the
+# distance of its own leading edge: the wide rail forces a long arc, the narrow
+# box a short one.  Board rows change by exactly one per dx step, and dx steps
+# by at most one per frame at n = 120, so the board translates <= 1 px/frame.
+
+def _skt_board_row(dx, kind):
+    """Deck row for this frame, or _SKT_DECK for plain rolling."""
+    if dx > _SKT_START[kind] or dx < _SKT_END[kind]:
+        return _SKT_DECK
+    if not _SKT_TALL[kind]:
+        # low ledge: anticipation on the ground, then a clean two row hop
+        return _SKT_DECK if dx >= 3 else 7
+    if dx >= 3:                     # anticipation frames, still rolling
+        return _SKT_DECK
+    if dx >= -1:                    # four step climb, one row per frame
+        return {2: 7, 1: 6, 0: 5, -1: 4}[dx]
+    q = -_SKT_WIDTH[kind] + 2       # last frame at peak height (deck row 4)
+    if dx >= q:
+        return 4                    # float over the obstacle
+    return {q - 1: 5, q - 2: 6, q - 3: 7}[dx]   # one row per frame back down
+
+# ---- sprite art (local col j -> abs col 15 + j; j 6 is the board centre) --
+# Ground sprites are exactly 7 rows and anchor at ``board_row - 7``, so they
+# fit the panel even while the deck sits one row high; the airborne sprite is
+# 4 rows and anchors at ``board_row - 4``.
+_SKT_DECK_FULL = "....#####...."            # abs 19..23
+_SKT_DECK_SLIVER = ".....###....."          # edge-on: a 3 px sliver
+_SKT_HEAD = (".....##......",               # rounded head top
+             ".....###.....")               # head + face, looking right
+_SKT_TORSO_OUT = ("..#######....",          # both arms flung wide (17..23)
+                  ".....###.....")          # narrow torso so the arms read
+_SKT_TORSO_BENT = (".....###.....",         # shoulders only, hands carried low
+                   "....#####....")         # torso widening into the hips
+_SKT_CROUCH_BODY = (".............",         # head dropped a row
+                    ".....##......",
+                    ".....###.....",
+                    "..#######....",         # arms dropped wide
+                    "....#####....",
+                    "....#...#....",         # knees fully bent
+                    ".....#.#.....")         # feet still welded to the deck
+_SKT_LEGS_A = ("....#...#....",              # knees bowed out over the trucks
+               ".....#.#.....",
+               ".....#.#.....")
+_SKT_LEGS_B = ("...#.....#...",              # wider, deeper stance
+               "....#...#....",
+               ".....#.#.....")
+_SKT_AIR_UP = ("..##.###.##..",              # arms thrown up over the head
+               ".....###.....",
+               "....#...#....",
+               ".....#.#.....")
+_SKT_AIR_OUT = (".....###.....",             # arms flung out for balance
+                "..#########..",
+                "....#...#....",
+                ".....#.#.....")
+
+# landing dust: (row, abs col), drifting one px back per frame.  Rows 6/7 are
+# always clear of the obstacles (rows 8/9), so it can never merge into a box.
+_SKT_DUST_BOX = {-5: ((6, 18), (7, 17)),
+                 -6: ((6, 17), (7, 16)),
+                 -7: ((6, 16), (7, 15))}
+_SKT_DUST_RAIL = {-9: ((6, 20), (7, 19)),
+                  -10: ((6, 19), (7, 18))}
+
+def _skt_cells(art):
+    """[(row, abs col)] for an ASCII sprite."""
+    return [(r, _SKT_X0 + j) for r, line in enumerate(art)
+            for j, ch in enumerate(line) if ch == "#"]
+
+def _skt_paint(frame, art, y_top):
+    for r, c in _skt_cells(art):
+        rr = y_top + r
+        if 0 <= rr < _SKT_ROWS:
+            frame[rr, c] = True
+
+def _skt_paint_row(frame, line, row):
+    for j, ch in enumerate(line):
+        if ch == "#":
+            frame[row, _SKT_X0 + j] = True
+
+def _skt_layers(n, i):
+    """Return (obstacle cells, everything-the-skater-does cells) for frame i.
+
+    Split out so the checker can prove that no obstacle cell and no skater
+    cell ever land on the same pixel.
+    """
+    # The world covers 44 px over frames 0..n-1 (divider n-1), so frame n-1
+    # sits exactly one full world period past frame 0: the wrap is pixel-free
+    # and the seam delta is exactly 0 at every frame count.
+    s0 = (i * _SKT_SCROLL) // max(1, n - 1)
+    dxs, obst = {}, []
+    for wx, kind in _SKT_OBSTACLES:
+        col = (wx - s0) % _SKT_WORLD
+        obst += _skt_obstacle_cells(col, kind)
+        dxs[kind] = _skt_dx(col)
+
+    # which trick (if any) is live this frame - the windows are disjoint
+    active, board, crouch, flip = None, _SKT_DECK, False, "full"
+    for kind in ("box", "ledge", "rail"):
+        dx = dxs[kind]
+        if _SKT_END[kind] <= dx <= _SKT_START[kind]:
+            active = kind
+            board = _skt_board_row(dx, kind)
+            # crouch: the anticipation frames AND the whole ground-hugging
+            # take-off/landing hop (deck one row up); air poses take over above
+            crouch = dx >= _SKT_START[kind] or board == _SKT_DECK - 1
+            break
+
+    # pose cadences (integer cycles per loop, K odd -> seam safe)
+    arm_out = ((i * _SKT_ARM_K) // n) % 2 == 1
+    leg_wide = ((i * _SKT_LEG_K) // n) % 2 == 1
+    legs = _SKT_LEGS_B if leg_wide else _SKT_LEGS_A
+
+    if active == "rail":
+        # full -> edge-on sliver -> inverted -> sliver -> full
+        flip = {-1: "sliver", -2: "inverted", -3: "sliver",
+                -4: "full", -5: "full"}.get(dxs["rail"], "full")
+
+    body = []
+    # deck + wheels: full deck (2 wheels), edge-on sliver, or inverted
+    if flip == "inverted":
+        for wc in (5, 7):                       # wheels now on top
+            body.append((board, _SKT_X0 + wc))
+        body += [(board + 1, _SKT_X0 + j)
+                 for j, ch in enumerate(_SKT_DECK_FULL) if ch == "#"]
+    else:
+        line = _SKT_DECK_SLIVER if flip == "sliver" else _SKT_DECK_FULL
+        body += [(board, _SKT_X0 + j)
+                 for j, ch in enumerate(line) if ch == "#"]
+        if flip != "sliver":                    # edge-on hides the wheels
+            for wc in (5, 7):
+                body.append((board + 1, _SKT_X0 + wc))
+
+    # body
+    lean = ((i * _SKT_LEAN_K) // n) % 2 == 1
+    head_check = ((i * _SKT_HEAD_K) // n) % 2 == 1
+    if board >= 7:                              # on / near the ground
+        if crouch:
+            art = _SKT_CROUCH_BODY
         else:
-            r += sr
-        out.append((r, c))
-    return out
+            art = _SKT_HEAD + (_SKT_TORSO_OUT if arm_out
+                               else _SKT_TORSO_BENT) + legs
+        cells = []
+        # two independent pose cadences on top of the limb ones: a weight
+        # sway (whole upper body) and a quick head check (head only)
+        for r, c in _skt_cells(art):
+            if r < 4:
+                c += 1 if lean else 0
+            if r < 2:
+                c += 1 if head_check else 0
+            cells.append((r, c))
+        body += [(board - 7 + r, c) for r, c in cells]
+    else:                                       # airborne, deck anchored
+        body += [(board - 4 + r, c)
+                 for r, c in _skt_cells(_SKT_AIR_UP if arm_out
+                                        else _SKT_AIR_OUT)]
 
+    # landing dust: windowed on dx, drifting one px back per frame
+    for dx in (-5, -6, -7):
+        if dxs["box"] == dx:
+            body += list(_SKT_DUST_BOX[dx])
+    for dx in (-9, -10):
+        if dxs["rail"] == dx:
+            body += list(_SKT_DUST_RAIL[dx])
 
-def _pinball_build_path():
-    """Concatenate the waypoint legs into one closed, periodic circuit."""
-    path = [_PINBALL_WAYPOINTS[0]]
-    for a, b in zip(_PINBALL_WAYPOINTS, _PINBALL_WAYPOINTS[1:]):
-        path.extend(_pinball_walk(a, b))
-    path.pop()          # last cell duplicates path[0] -> drop it, keeps a
-    return tuple(path)  # single-pixel closing step at the seam
-
-
-_PINBALL_PATH = _pinball_build_path()   # length must stay <= 120 (see main)
-
-
-def _pinball_static():
-    """Perimeter walls: top wall with the exit-lane gate, bottom with drain."""
-    f = np.zeros((_ROWS, _COLS), dtype=bool)
-    f[0, :] = True
-    f[_ROWS - 1, :] = True
-    f[0, list(_PINBALL_EXIT_GAP)] = False
-    f[_ROWS - 1, list(_PINBALL_DRAIN_GAP)] = False
-    f[:, 0] = True
-    f[:, _COLS - 1] = True
-    return f
-
-
-_PINBALL_STATIC = _pinball_static()
-
-
-def _pinball_guard(r, c):
-    """Arm the flippers: only while the ball is in the drain chute columns.
-
-    Single evaluation window per loop: the mid lane turns it on at col 24 and
-    the rebound turn-off at col 18, so exactly one decisive raise/lower pair
-    happens per loop (rare by construction), and both seam-side frames are
-    far outside the window.
-    """
-    return bool(r >= 6 and 19 <= c <= 24)
-
-
-def fx_pinball(n_frames, **_):
-    """Mini pinball table on the 44x11 landscape stage.
-
-    Concept
-    -------
-    A squashed side-view table: full perimeter walls, an exit lane (the open
-    gate cols 19..24 in the top wall), three round 5-pixel bumpers centred at
-    row 3 (upper half), a mid-lane corridor at row 6, two small flippers at
-    the bottom pivoting up around a 6-pixel drain gap (cols 17..26, flippers
-    covering cols 17/18 and 25/26, leaving cols 19..24 open), and one ball
-    running a fixed circuit that banks off the walls and dips between the
-    bumpers.
-
-    Loop math / seam argument
-    -------------------------
-    The ball travels a precomputed closed Manhattan circuit of L = 116 unit
-    steps (module constant _PINBALL_PATH; L must stay <= 120).  The node index
-    is ``k = (i * L) // n_frames``: an integer expression whose value advances
-    by at most one node per frame whenever L <= n_frames, hence -- at
-    n_frames = 120 -- the ball moves at most 1 px per frame, and
-    ``k(i + n_frames) === k(i) mod L`` exactly, so frame n and frame 0 are one
-    ordinary step apart and u=1 reproduces u=0 picture-for-picture.  The
-    closing step path[-1] -> path[0] is exactly 1 pixel by construction.
-
-    Everything else is a pure function of that ball cell:
-      * bumper flash  = ball within Chebyshev distance 1 of that bumper -> the
-        five-pixel plus grows to a 3x3 block and back.  Contact happens only
-        on the row-1 top sweep (3 cells per bumper; the mid lane keeps >= 2 px
-        clearance), i.e. three brief flashes per loop, never elsewhere;
-      * flipper pose  = the drain window above (exactly one decisive raise and
-        one lower per loop);
-      * walls, exit lane, drain gap are static scenery, identical frame to
-        frame;
-      * nothing depends on n_frames except the sampling of u in (0,1), so all
-        state is periodic with period 1 and cannot accumulate drift.
-    Consequently there is no flicker source: every frame contains the walls,
-    so blanks are impossible.  Measured back by python drb.py.
-    """
-    n_frames = int(n_frames)
-    path = _PINBALL_PATH
-    N = len(path)
-    out = []
-    for i in range(n_frames):
-        r, c = path[(i * N) // n_frames]
-        f = _PINBALL_STATIC.copy()
-        f[r, c] = True                       # the ball
-        for bumper, cells in zip(_PINBALL_BUMPERS, _PINBALL_BUMPER_CELLS):
-            br, bc = bumper
-            lit = any(abs(r - cr) <= 1 and abs(c - cc) <= 1 for cr, cc in cells)
-            if lit:
-                for dr in (-1, 0, 1):
-                    for dc in (-1, 0, 1):
-                        f[br + dr, bc + dc] = True
-            else:
-                for cr, cc in cells:
-                    f[cr, cc] = True
-        for fr, fc in (_PINBALL_FLIP_UP if _pinball_guard(r, c)
-                       else _PINBALL_FLIP_REST):
-            f[fr, fc] = True
-        out.append(f)
-    return out
-
-# --------------------------------------------------------------------------
-# fx_skate helpers and module state (all underscore-prefixed, paste-safe)
-# --------------------------------------------------------------------------
-
-_SKATE_CENTER = 21                 # camera-fixed board column
-_SKATE_SURFACE = 9                 # road surface line (lane dashes)
-_SKATE_ASPHALT = 10                # asphalt row (expansion joints)
-_SKATE_BOARD_ROW = 8               # deck row when rolling
-_SKATE_SCROLL = 44                 # world px travelled per loop
-_SKATE_PERIOD = 4                  # road texture period (4 divides 44)
-_SKATE_WORLD_PERIOD = _SKATE_SCROLL  # pattern period == scroll per loop (seam)
-
-# One box tile (ollie target) + one rail tile (kickflip target) per 44-px
-# world cycle; each tile class therefore repeats every 44 world px exactly,
-# while the half-cycle split gives the loop one ollie and one kickflip.
-_SKATE_BOX_X = 32                  # world x of the box tile
-_SKATE_RAIL_X = 10                 # world x of the rail tile
-_SKATE_OBSTACLES = ((_SKATE_BOX_X, "box"), (_SKATE_RAIL_X, "rail"))
-
-
-def _skate_road_textures():
-    x = np.arange(_COLS)
-    line = (x % _SKATE_PERIOD) == 0                       # row 9 dashes
-    kerb = np.ones(_COLS, dtype=bool)
-    kerb[((x - 5) % _SKATE_PERIOD) == 0] = False          # row 10 joints
-    return line, kerb
-
-
-_SKATE_LINE, _SKATE_KERB = _skate_road_textures()
-
-# Kickflip board poses, (dr, dc) relative to the deck row / board centre.
-# Four discrete deck states that read as one full rotation of the board and
-# back; lifted cells only ever sit at C-2/C+2, so they never collide with the
-# feet at C-1/C+1.
-_SKATE_KF = (
-    ((0, -2), (0, -1), (0, 0), (0, 1), (0, 2)),           # 0 flat deck
-    ((-1, -2), (0, -1), (0, 0), (0, 1), (0, 2)),          # 1 near end lifts
-    ((-1, -2), (0, -1), (0, 0), (0, 1), (-1, 2)),         # 2 edge-on, both up
-    ((0, -2), (0, -1), (0, 0), (0, 1), (-1, 2)),          # 3 far end lifts
-)
-_SKATE_LEG_K = 15                   # leg stance cycles per loop (ODD -> seam)
-_SKATE_ARM_K = 9                    # arm pose cycles per loop (ODD -> seam)
-
-_SKATE_ROLL = (_SKATE_BOARD_ROW, False, -1)   # resting: deck row, crouch, kf id
-
-# Ollie choreography keyed by dx = obstacle col - centre col (dx falls by 1 on
-# every scroll step, so consecutive entries one loop apart are consecutive).
-# Consecutive deck rows never differ by more than one row -> <= 1 px/frame.
-_SKATE_OLLIE = {
-    7: (8, True, -1),               # crouch: stance widens, arms drop
-    6: (8, True, -1),
-    5: (7, False, -1),              # pop
-    4: (6, False, -1),
-    3: (5, False, -1),
-    2: (4, False, -1),              # peak: deck 4 rows up
-    1: (4, False, -1),
-    0: (4, False, -1),              # box directly underneath
-    -1: (4, False, -1),
-    -2: (5, False, -1),             # descent
-    -3: (6, False, -1),
-    -4: (7, False, -1),
-    -5: (8, False, -1),             # land -> windowed dust starts
-    -6: (8, False, -1),
-    -7: (8, False, -1),
-}
-
-# Landing dust: three windowed frames strictly inside the loop, two particles
-# drifting one pixel back (left) per frame; nothing of it survives to u=1.
-_SKATE_DUST = {
-    -5: ((8, 18), (7, 18)),
-    -6: ((8, 17), (7, 17)),
-    -7: ((8, 16), (7, 16)),
-}
-
-# Kickflip choreography, same dx convention.  Only the deck pose changes by
-# more than one row's worth of pose -- and even the deck cells swap with
-# |dr| <= 1 between consecutive states.
-_SKATE_FLIP = {
-    6: (8, True, -1),               # crouch for the rail
-    5: (8, True, -1),
-    4: (7, False, 0),               # pop, deck flat
-    3: (6, False, 1),               # rotation frame 1
-    2: (5, False, 2),               # edge-on
-    1: (5, False, 3),               # far end lifted
-    0: (5, False, 2),               # under the rail
-    -1: (5, False, 1),
-    -2: (6, False, 0),              # deck flattens again
-    -3: (7, False, -1),             # caught
-    -4: (8, False, -1),             # landed, straight back to rolling
-}
-
-
-def _skate_dx(col):
-    """Signed obstacle offset from the board column, in [-22, 21]."""
-    return ((col - _SKATE_CENTER) + 22) % _COLS - 22
-
-
-def _skate_cells(board_row, crouch, kf, arm_out, leg_wide):
-    """Every lit pixel of the skater for one frame, as (row, col) pairs.
-
-    Two body layouts only -- ground (deck on row 8) and air -- and both use
-    the same anchor row offsets, so any board-row change of one row translates
-    the whole silhouette by exactly one row (motion rule satisfied).  Limb
-    cadences are discrete pose swaps (allowed animation), never travel.
-    """
-    c = _SKATE_CENTER
-    cells = []
-    # deck (or one of the four kickflip poses)
-    if kf < 0:
-        cells.extend((board_row, c + dc) for dc in (-2, -1, 0, 1, 2))
-    else:
-        cells.extend((board_row + dr, c + dc) for dr, dc in _SKATE_KF[kf])
-    legs = (c - 2, c + 2) if leg_wide else (c - 1, c + 1)
-    if board_row < _SKATE_BOARD_ROW:
-        # airborne: legs, torso and head hang off the deck anchor
-        cells += [(board_row - 1, legs[0]), (board_row - 1, legs[1])]
-        cells += [(board_row - 2, c), (board_row - 3, c)]
-        cells += [(board_row - 2, c - 2), (board_row - 2, c + 2)]
-    else:
-        cells += [(board_row - 1, legs[0]), (board_row - 1, legs[1])]
-        cells += [(board_row - 2, c), (board_row - 3, c)]
-        cells += [(board_row - 4, c)]
-        if crouch:                            # set stance: arms dropped wide
-            cells += [(board_row - 2, c - 2), (board_row - 2, c + 2)]
-        elif arm_out:                         # trailing-arm cadence pose A
-            cells += [(board_row - 3, c - 2), (board_row - 3, c + 2)]
-        else:                                 # cadence pose B (tucked low)
-            cells += [(board_row - 2, c - 1), (board_row - 2, c + 1)]
-    return cells
-
+    # trailing wind dashes behind the board: an independent sweep that keeps
+    # the frame cadence (and therefore the median frame delta) alive
+    p = _SKT_WIND_SWEEP[((i * _SKT_WIND_K) // n) % 4]
+    body += [(4, 10 + p), (4, 11 + p), (5, 13 + p), (5, 14 + p)]
+    return obst, body
 
 def fx_skate(n_frames, **_):
     """Skate trick pass: a camera that rides alongside one skater.
 
     Concept
     -------
-    The camera is locked on the skater, who stays on board column 21 and moves
-    only vertically.  The world runs underneath: road surface line (row 9,
-    dashes every 4 world px), asphalt row (row 10, expansion joints every 4
-    world px, painted half a texture step further on so the two road tracks
-    quantise the same scroll at different sub-phases), and single-tile
-    obstacles standing on rows 7-8.  The world scrolls exactly 44 px per loop
-    and the world pattern period is exactly 44 px, so scroll(1) == scroll(0)
-    picture-for-picture: the seam is an ordinary one-pixel step.
+    One floor only: row 10 is a single filled row, painted pixel identically
+    in every frame, so rows 0..9 are free canvas.  The world scrolls beneath
+    the camera on the integer accumulator ``s0 = (i * 44) // (n - 1)``: three
+    obstacles of genuinely different widths live in one 44 px world cycle
 
-    The run reads: roll -> crouch -> OLLIE (deck lifts a full 4 rows over the
-    box) -> land with a 3-frame dust puff -> roll -> crouch -> KICKFLIP (four
-    discrete deck states spin the board over the rail) -> land -> roll.  The
-    dust is windowed on dx -5..-7 and can never survive to the seam.
+        box   w=3, 2 rows tall, world x  4  -> OLLIE (deck 4 rows up)
+        ledge w=5, 1 row tall,   world x 17  -> short two-row hop
+        rail  w=7, bar on two posts, x 31  -> KICKFLIP
 
-    Loop math / seam argument
-    -------------------------
-    Scroll accumulators are integer: ``s0 = (i * 44) // n`` (obstacles and the
-    lane dashes ride this) and ``s1 = (i * 44 + n//2) // n`` (asphalt joints).
-    Both increase by at most 1 px per frame at n_frames = 120 and both satisfy
-    s(n) === 44 (mod 44) === 0 exactly, so frame n reproduces frame 0.
+    and every trick triggers off the distance to its OWN leading edge, so the
+    arc is exactly as long as the obstacle is wide: the 3 px box needs 8 dx
+    steps of air, the 5 px ledge 9, the 7 px rail 11 - the skater has to read
+    the width to land right.  A board row step equals one dx step, and dx
+    steps at most one per frame at n = 120 -> <= 1 px/frame everywhere
+    (measured: max obstacle step 1 px, max board-row step 1 px at n=120).
 
-    Trick events are triggered by ``dx = obstacle_col - 21``, which is a pure
-    function of s0 and therefore passes every integer in [-22, 21] exactly
-    once per loop: one ollie (box at world x 32, dx window 7..-7) and one
-    kickflip (rail at world x 10, dx window 6..-4) per loop -- deterministic,
-    identical every loop, and both windows sit nowhere near u=1 (at the seam
-    the box sits at dx 11/12 and the rail at -11/-10: plain rolling).
-    Landing dust occupies dx -5..-7 only, i.e. a window strictly inside
-    (0, 1), and the two dust particles shift exactly one pixel per frame.
+    Sprite
+    ------
+    A 7 row ground figure - head with a face, either arm flung wide or
+    carried low, torso, bowed knees, shins and two feet welded over the
+    trucks - plus a 7 row crouch (head dropped, arms wide, knees folded) and
+    a 4 row airborne figure anchored to the deck, so board and body always
+    move together and the deck stays "glued under the feet" 4 rows up at the
+    peak.  The kickflip turns the deck through full -> edge-on sliver ->
+    inverted (wheels above the deck) -> sliver -> full while it floats over
+    the rail.  Landing dust is keyed to dx (hence strictly periodic), and two
+    trailing wind dashes keep moving behind the board.
 
-    Limb cadences use ``p = (i * K) // n`` with K odd (15 legs, 9 arms): the
-    pose index reaches K-1 (even) at i = n-1, so pose(i=n-1) == pose(i=0) and
-    no cadence can ever fire at the seam.  All cadences are integer cycles per
-    loop, so they are exact for every frame count.
+    Loop math / seam
+    ----------------
+    ``s0`` covers exactly one world period over frames 0..n-1 (the divider is
+    n-1), so frame n-1 paints the same world position as frame 0; every
+    obstacle, dx window, flip state and dust puff therefore repeats itself at
+    the wrap: the seam delta is exactly 0 for every frame count.  The limb
+    cadences use ``((i * K) // n) % 2`` with K odd and K <= n, which is 0 at
+    i = 0 and K-1 (even) at i = n-1, so the pose cadences close too.  The
+    floor is static and always lit -> blanks = 0 at 30/48/120.
     """
     n = int(n_frames)
-    strip = np.arange(_COLS)
     out = []
     for i in range(n):
-        s0 = (i * _SKATE_SCROLL) // n
-        s1 = (i * _SKATE_SCROLL + n // 2) // n
-        f = np.zeros((_ROWS, _COLS), dtype=bool)
-        # scrolling road texture (conceptually camera motion, never flicker)
-        f[_SKATE_SURFACE, :] = _SKATE_LINE[(strip + s0) % _COLS]
-        f[_SKATE_ASPHALT, :] = _SKATE_KERB[(strip + s1) % _COLS]
-        # single-tile obstacles, world period 44 -> loop-exact
-        for wx, _kind in _SKATE_OBSTACLES:
-            col = (wx - s0) % _SKATE_WORLD_PERIOD
-            f[7, col] = True
-            f[8, col] = True
-        # which window (if any) is active this frame
-        dx_box = _skate_dx((_SKATE_BOX_X - s0) % _SKATE_WORLD_PERIOD)
-        dx_rail = _skate_dx((_SKATE_RAIL_X - s0) % _SKATE_WORLD_PERIOD)
-        a = _SKATE_OLLIE.get(dx_box, _SKATE_ROLL)
-        b = _SKATE_FLIP.get(dx_rail, _SKATE_ROLL)
-        board, crouch, kf = a if a[0] <= b[0] else b
-        # integer-cycle limb cadences (K odd -> seam-safe by construction)
-        leg_wide = ((i * _SKATE_LEG_K) // n) % 2 == 1
-        arm_out = ((i * _SKATE_ARM_K) // n) % 2 == 1
-        for cr, cc in _skate_cells(board, crouch, kf, arm_out, leg_wide):
-            f[cr, cc] = True
-        for dr_, dc_ in _SKATE_DUST.get(dx_box, ()):
-            f[dr_, dc_] = True
+        obst, body = _skt_layers(n, i)
+        f = np.zeros((_SKT_ROWS, _SKT_COLS), dtype=bool)
+        f[_SKT_FLOOR, :] = True                 # one static floor row
+        for r, c in obst:
+            f[r, c] = True
+        for r, c in body:
+            if 0 <= r < _SKT_ROWS:
+                f[r, c] = True
         out.append(f)
     return out
 
+# ===================================================================== fx ===
+# fx_cat_mouse - cartoon chase gag
+# =====================================================================
 
-# --------------------------------------------------------------------------
-# Self-verification (seam metrics + ASCII previews)
-# --------------------------------------------------------------------------
+_CM_ROWS = 11
+_CM_COLS = 44
+_CM_FLOOR = 10                  # ONE filled floor row
+_CM_HOLE_X0 = 41                # floor gap IS the mouse hole
+_CM_X_START = 2
+_CM_X_HOLE = 26                 # nap spot -> hole: 24 px each way
+_CM_BREATH_CYCLES = 6           # integer breathing cycles/loop -> seam-safe
 
-def _drb_metrics(frames):
-    """Per-loop statistics the reviewer asked for.
+# Poses are drawn facing RIGHT: ears, head, body, belly, four legs, four feet
+# (the LIE pose is a five row curled ball).  Bottom row lands on the row above
+# the floor, so a pose of height h is blitted at y = 10 - h - bob.
+_CM_CAT_LIE = (                # asleep: ball, closed-eye slit, tail wrapped
+    "......#.#...",              # ears
+    "...#######..",              # top of the ball
+    ".######.###.",              # body + the eye SLIT (a dark notch)
+    ".##########.",              # ball
+    ".###########",              # bottom, tail wrapped round the front
+)
+_CM_CAT_STAND = (               # awake, standing: four straight legs
+    "#......#.#..",              # raised tail + ears
+    "#.....#####.",               # tail + head
+    "#.########..",              # tail + back
+    ".#########..",              # belly
+    "..#.#..#.#..",              # four legs
+    "..#.#..#.#..",              # four feet at the same spots
+)
+_CM_CAT_SIT = (                 # sitting upright: haunch back, chest front
+    "#......#.#..",
+    "#...#######.",
+    ".##########.",
+    ".#####.####.",              # haunch | chest (gap = the tuck)
+    "..###..#.#..",              # haunch bottom + two front legs
+    "..###..#.#..",
+)
+_CM_CAT_RUN_A = (               # gallop STRETCHED: fore/aft legs thrown out
+    "#......#.#..",
+    "#.....#####.",
+    "#.#########.",
+    ".##########.",
+    ".#.#...#.#..",              # hind legs back, forelegs forward
+    "#.#.....#.#.",              # feet stretched fore and aft
+)
+_CM_CAT_RUN_B = (               # gallop GATHERED: legs stacked under the belly
+    "#......#.#..",
+    "#.....#####.",
+    "#.#########.",
+    ".##########.",
+    "...##.#.#...",              # knees tucked up
+    "....##.#.#..",              # feet almost together
+)
+_CM_CAT_SKID = (                # braked at the hole: ears back, legs stiff
+    "#.....#.#...",
+    "#.....#####.",
+    "#.########..",
+    ".########...",
+    "..#.#..#.#..",              # stiff legs
+    ".#.#.....#.#",              # feet splayed fore / aft
+)
+_CM_CAT_LOOK = (                # "...the mouse vanished!" ears cocked back
+    "#.....#.#...",              # one ear rolled back
+    "#....#####..",               # head nudged forward
+    "#.########..",
+    ".#########..",
+    "..#.#..#.#..",
+    "..#.#..#.#..",
+)
+_CM_CAT_WALK_A = (              # trot, stride A
+    "#......#.#..",
+    "#.....#####.",
+    "#.########..",
+    ".#########..",
+    "..#..##..#..",
+    ".#..#...#.#.",
+)
+_CM_CAT_WALK_B = (              # trot, stride B (legs crossing over)
+    "#......#.#..",
+    "#.....#####.",
+    "#.########..",
+    ".#########..",
+    "...##..##...",
+    "..#..##..#..",
+)
+# mouse: faces LEFT (nose at local 0, towards the cat), one round ear over
+# the head, arched back, and a thin long tail lifted up behind it
+_CM_MOUSE = ("...##.#",
+             ".####.#",
+             "#####.#",
+             ".#..##.")
+_CM_DUST_RAYS = ((-1, 0), (1, 0), (-1, -1), (1, -1))
 
-    d[i] = pixel XOR count between frame i and frame i+1 (wrapping), med =
-    sorted(d)[n // 2], seam = d[-1], blanks = frames that are all-dark.
+_CM_POSES = (_CM_CAT_LIE, _CM_CAT_STAND, _CM_CAT_SIT, _CM_CAT_RUN_A,
+             _CM_CAT_RUN_B, _CM_CAT_SKID, _CM_CAT_LOOK, _CM_CAT_WALK_A,
+             _CM_CAT_WALK_B, _CM_MOUSE)
+
+def _cm_cells(art):
+    """[(row, col)] for an ASCII sprite (local origin)."""
+    return [(r, j) for r, line in enumerate(art)
+            for j, ch in enumerate(line) if ch == "#"]
+
+def _cm_paint(frame, art, x, y):
+    """OR ``art`` into ``frame``; everything stays ON TOP of the floor row so
+    the floor pixels themselves never change between frames."""
+    for r, c in _cm_cells(art):
+        rr, cc = y + r, x + c
+        if 0 <= rr < _CM_FLOOR and 0 <= cc < _CM_COLS:
+            frame[rr, cc] = True
+
+def fx_cat_mouse(n_frames, **_):
+    """Cartoon chase gag that ends exactly in its starting pose.
+
+    Concept: a cat curls up asleep on the left while a mouse peeks out of its
+    hole at the right edge; the cat wakes, bolts across the panel, the mouse
+    dives, the cat skids to a stop in a puff, looks around because the mouse
+    vanished, trots home, sits down and curls up again.
+
+    Floor = ONE filled row (row 10) with a three px gap at the right edge -
+    that gap IS the mouse hole - so the canvas above it is free: the cat gets
+    six rows (pointed ears, a head, a body, four legs and four feet, 12 px
+    wide) and the mouse five (nose at the left, one round ear, arched back,
+    thin tail).
+
+    Poses: LIE = curled ball with a closed-eye slit (a dark notch inside the
+    ball) and the tail wrapped round the front; STAND / SIT (upright, haunch
+    behind, chest in front); RUN_A / RUN_B = stretched and gathered gallop;
+    SKID with a four-pixel dust puff; LOOK with the ears cocked; and the two
+    stride poses of the trot home.
+
+    Beats (fractions of the loop, all windowed strictly inside (0, 1))
+        0.045-0.420   the mouse is out at the hole (one rare peek window)
+        0.135         cat wakes (lying -> standing pose swap)
+        0.175-0.535   dash, x 2 -> 26 = 24 px over 0.36 n  (0.53 px/frame)
+        0.420-0.460   mouse sinks into the hole, then is gone for good
+        0.535-0.585   skid at the hole + windowed dust puff
+        0.585-0.645   pose shift: the mouse vanished
+        0.645-0.905   trot home, x 26 -> 2 = 24 px over 0.26 n  (0.77 px/frame)
+        0.905-0.945   sits down at the nap spot (SIT pose)
+        0.945-1.0     lies down and holds the sleeping pose
+
+    Loop math / seam
+    ----------------
+    The story is bracketed by two dwell windows: frames 0 .. 0.045 n and
+    0.945 n .. n-1 all show the same sleeping cat at the same nap spot in the
+    same breathing rest phase.  Breathing is ``(6u + phase) % 1`` (6 integer
+    cycles) and only lifts the body when that phase sits in [0.25, 0.5), which
+    is false at u = 0, at u -> 1 and at both wake/sleep boundaries, so frame
+    n-1 and frame 0 are pixel-identical: d[n-1] = 0.  Positions are floors of
+    lines with slope < 1 -> <= 1 px/frame everywhere; pose, leg and dust
+    changes are discrete swaps.  The floor is painted every frame -> blanks=0.
     """
-    n = len(frames)
-    d = [int(np.count_nonzero(frames[i] ^ frames[(i + 1) % n]))
-         for i in range(n)]
-    med = sorted(d)[n // 2]
-    blanks = sum(1 for f in frames if not f.any())
-    return {"n": n, "med": med, "seam": d[-1],
-            "ratio": (d[-1] / med) if med else float("inf"),
-            "maxxor": max(d), "blanks": blanks}
+    n = int(n_frames)
 
+    def fr(frac):
+        return int(round(frac * n))
 
-def _drb_ascii(f):
-    return "\n".join("".join("#" if v else "." for v in row) for row in f)
+    peek_s, wake = fr(0.045), fr(0.135)
+    dash_s, dash_e = fr(0.175), fr(0.535)
+    dive_s, mouse_out = fr(0.420), fr(0.460)
+    skid_e, look_e = fr(0.585), fr(0.645)
+    trot_s, trot_e = look_e, fr(0.905)
+    lie = fr(0.945)
+    x_start, x_hole = _CM_X_START, _CM_X_HOLE
+    span = x_hole - x_start
+    out = []
 
+    for i in range(n):
+        u = i / n
+        f = np.zeros((_CM_ROWS, _CM_COLS), dtype=bool)
 
-_DRC_ROWS = 11
-_DRC_COLS = 44
+        # floor + burrow rim: static scenery, byte-identical every frame
+        f[_CM_FLOOR, :_CM_HOLE_X0] = True
+        f[_CM_FLOOR - 1, _CM_HOLE_X0] = True
+        f[_CM_FLOOR - 1, _CM_COLS - 1] = True
 
+        asleep = i < wake or i >= lie
+        bob = 1 if (asleep and 0.25 <= (u * _CM_BREATH_CYCLES) % 1 < 0.5) else 0
 
-# --------------------------------------------------------------- helpers ---
-def _drc_frames(n):
-    """A list of n blank (11, 44) boolean frames."""
-    return [np.zeros((_DRC_ROWS, _DRC_COLS), dtype=bool) for _ in range(int(n))]
+        if i < wake:                                   # nap spot
+            pose, x = _CM_CAT_LIE, x_start
+        elif i < dash_s:                               # wakes up
+            pose, x = _CM_CAT_STAND, x_start
+        elif i < dash_e:                               # bolt for the hole
+            x = x_start + min(span * (i - dash_s) // max(1, dash_e - dash_s),
+                               span)
+            step = max(1, (dash_e - dash_s) // 8)
+            pose = _CM_CAT_RUN_A if ((i - dash_s) // step) % 2 == 0 \
+                else _CM_CAT_RUN_B
+        elif i < skid_e:                               # skid
+            pose, x = _CM_CAT_SKID, x_hole
+        elif i < look_e:                               # puzzled
+            pose, x = _CM_CAT_LOOK, x_hole
+        elif i < trot_e:                               # trot home
+            x = x_hole - min(span * (i - trot_s) // max(1, trot_e - trot_s),
+                              span)
+            step = max(1, (trot_e - trot_s) // 6)
+            pose = _CM_CAT_WALK_A if ((i - trot_s) // step) % 2 == 0 \
+                else _CM_CAT_WALK_B
+        elif i < lie:                                  # sits, then lies down
+            pose, x = _CM_CAT_SIT, x_start
+        else:
+            pose, x = _CM_CAT_LIE, x_start
+        _cm_paint(f, pose, x, 10 - len(pose) - bob)
 
+        # the mouse: one rare peek, then it sinks into the hole <= 1 px/frame
+        if peek_s <= i < dive_s:
+            _cm_paint(f, _CM_MOUSE, 36, 6)
+        elif dive_s <= i < mouse_out:
+            y = 6 + min(3, i - dive_s)
+            if y <= 9:
+                _cm_paint(f, _CM_MOUSE, 36, y)
 
-def _drc_sprite(art):
-    """Turn '#'/'. ' ASCII art (pure data, nothing rendered) into a bool array."""
-    h = len(art)
-    w = len(art[0])
-    for line in art:
-        if len(line) != w:
-            raise ValueError("ragged sprite: %r" % (line,))
-    out = np.zeros((h, w), dtype=bool)
-    for r, line in enumerate(art):
-        out[r] = [ch == "#" for ch in line]
+        # skid dust: rays travel exactly 1 px/phase, rise at most 2 rows,
+        # and stay behind the cat (left of x = 26) so it never lands on him
+        if dash_e <= i < skid_e:
+            r = min(i - dash_e + 1, 4)
+            for rx, ry in ((0, 0),) + _CM_DUST_RAYS:
+                xx, yy = x_hole - 5 + rx * r, 8 + ry * min(r, 2)
+                if 0 <= yy < _CM_ROWS and 0 <= xx < _CM_COLS:
+                    f[yy, xx] = True
+        out.append(f)
     return out
 
+# ---------------------------------------------------------------- helpers ---
+_TAN_ROWS = 11
+_TAN_COLS = 44
 
-def _drc_blit(dst, art, x, y):
-    """OR ``art`` into ``dst`` with its top-left corner at (x, y), clipped."""
+def _TAN_frames(n):
+    """n blank (11, 44) boolean frames."""
+    return [np.zeros((_TAN_ROWS, _TAN_COLS), dtype=bool) for _ in range(int(n))]
+
+def _TAN_sprite(art):
+    """ASCII art ('#' lit) -> bool array, ragged input rejected."""
+    h = len(art)
+    w = len(art[0])
+    out = np.zeros((h, w), dtype=bool)
+    for r, line in enumerate(art):
+        if len(line) != w:
+            raise ValueError("ragged sprite: %r" % (line,))
+        out[r] = [c == "#" for c in line]
+    return out
+
+def _TAN_blit(dst, art, x, y):
+    """OR art into dst with its top-left corner at (x, y), clipped."""
     h, w = art.shape
     x0, y0 = max(0, x), max(0, y)
-    x1, y1 = min(_DRC_COLS, x + w), min(_DRC_ROWS, y + h)
+    x1, y1 = min(_TAN_COLS, x + w), min(_TAN_ROWS, y + h)
     if x0 < x1 and y0 < y1:
         dst[y0:y1, x0:x1] |= art[y0 - y:y1 - y, x0 - x:x1 - x]
 
-
-def _drc_ground(frame, tops):
-    """Fill each column from its profile row down to the bottom of the panel."""
-    for x in range(_DRC_COLS):
-        t = tops[x]
-        if 0 <= t < _DRC_ROWS:
-            frame[t:, x] = True
-
-
-def _drc_fr(frac, n):
-    """Beat boundary expressed as an integer frame index."""
+def _TAN_fr(frac, n):
+    """Beat boundary as an integer frame index (matches the original beats)."""
     return int(round(float(frac) * int(n)))
 
+# =========================================================== 1: fx_tank ====
+# Static ground: row 10 (bottom row) is lit everywhere, plus a 1 px relief
+# line on four irregular hill spans - never more than two lit rows per column,
+# so rows 0..8 stay open sky for the shell arcs and the trees.
 
-# ===================================================================== 1 ===
-# fx_tank - artillery on scrolling dunes
-# =====================================================================
+_TAN_HILLS = ((0, 5), (17, 20), (27, 31), (36, 38))
+_TAN_GTOP = [9 if any(_lo <= _x <= _hi for _lo, _hi in _TAN_HILLS) else 10
+             for _x in range(_TAN_COLS)]
 
-# Dune profile: period 22, so it tiles the 44 px panel exactly twice, and its
-# cyclic slope is bounded by 1 px (|p[j+1] - p[j]| <= 1, incl. wrap) which is
-# what keeps the tank's hull from ever lurching.
-_TANK_PERIOD = 22
-_TANK_DUNES = (8, 9, 9, 8, 7, 7, 8, 9, 9, 8, 7, 7,
-               7, 8, 9, 9, 8, 7, 7, 7, 8, 8)
+# Three static trees, irregular gaps (cols 0-5 .. 21-25 .. 33-36 => 15, 7),
+# three different canopy shapes, 8 / 5 / 6 px tall, feet on the bottom line.
+_TAN_TREE_ROUND = _TAN_sprite((       # big round canopy + real trunk, 6 wide
+    "..####",
+    ".#####",
+    "######",
+    "#####.",
+    "..###.",
+    "..#...",
+    "..#...",
+    "..#...",
+))
+_TAN_TREE_PINE = _TAN_sprite((         # stepped conifer, 5 wide
+    "..#..",
+    ".###.",
+    "#####",
+    ".###.",
+    "..#..",
+))
+_TAN_TREE_BUSH = _TAN_sprite((         # squat oval crown, 4 wide
+    ".##.",
+    "####",
+    "####",
+    ".##.",
+    ".#..",
+    ".#..",
+))
 
-_TANK_LEVEL = _drc_sprite((    # turret level, barrel in sprite row 2
-    ".....#.....",
-    "....###....",
-    "...########",
-    "########...",
-    "#########..",
+_TAN_TREES = ((_TAN_TREE_ROUND, 0), (_TAN_TREE_PINE, 21), (_TAN_TREE_BUSH, 33))
+_TAN_TREE_Y = _TAN_ROWS - 1          # trunks end on row 9, floor is row 10
+
+_TAN_STICK_X = 39                    # stickman target, cols 39..43 (right)
+_TAN_STICK = _TAN_sprite((            # upright stickman, 5 wide x 7 tall
+    ".###.",
+    ".###.",
+    "..#..",
+    "#####",
+    "..#..",
+    ".#.#.",
+    ".#.#.",
 ))
-_TANK_ELEVATED = _drc_sprite((  # tracer ready: barrel raised into sprite row 0
-    "........###",
-    "....#######",
-    "...####....",
-    "########...",
-    "#########..",
+_TAN_STICK_TIP = _TAN_sprite((        # knocked over to the right, 5 x 7
+    ".....",
+    ".....",
+    "#....",
+    ".#...",
+    "..#.#",
+    "..###",
+    "...##",
 ))
-_TANK_TARGET = _drc_sprite((    # little range target on the right dune
-    "..#",
-    "###",
-    ".#.",
-    ".#.",
-    ".#.",
+
+# Tank sprite: 14 wide x 5 tall, bottom row = tracks, drawn so its top row is
+# the muzzle line (frame row 5).  Hull is 8 px over rows 7-8, a 3 px turret
+# rises on rows 5-6 (cap above the gun line), the gun runs to sprite col 13
+# (4 px past the hull) and the 10 px track bar carries two road-wheel notches.
+_TANK_LEVEL = _TAN_sprite((           # gun straight out to the right
+    "....###.......",
+    "....##########",
+    "..########....",
+    "..########....",
+    ".###.##.###...",
 ))
-_TANK_TARGET_DOWN = _drc_sprite((  # knocked over (only shot B tips it, once/loop)
-    "...",
-    "#..",
-    "###",
-    ".#.",
-    ".#.",
+_TANK_ELEVATED = _TAN_sprite((        # gun lifted up-right, tip in row 0
+    "....###...####",
+    "....#######...",
+    "..########....",
+    "..########....",
+    ".###.##.###...",
 ))
-_TANK_BURST_LEN = 5        # explosion phases; dissipates completely, windowed
+
+_TANK_BURST_LEN = 5                   # explosion phases, fully windowed
 _TANK_BURST = (
     ((0, 0), (-1, 0), (1, 0), (0, -1)),
     ((0, 0), (-2, 0), (2, 0), (-1, -1), (1, -1)),
@@ -5544,312 +5645,193 @@ _TANK_BURST = (
     ((-3, 1), (3, 1), (-2, -2), (2, -2)),
     ((-2, -3), (2, -3)),
 )
-_TANK_ARC = 4             # parabola apex height (px above the chord)
+_TANK_ARC = 4                         # parabola apex height above the chord
 
+_TAN_X0 = 4                           # tank sprite origin (left of centre)
+_TAN_MUZ = (_TAN_X0 + 13, 5)          # elevated muzzle: (col, row)
 
 def fx_tank(n_frames, **_):
-    """Artillery on scrolling dunes.
+    """Artillery on a low-rise range line, with trees and a stickman target.
 
-    Concept: a wide periodic dune profile sweeps leftwards for the whole loop
-    while a small tank parked left-of-centre rides the profile beneath it.
-    Twice per loop the turret elevates, the gun recoils for two frames and a
-    shell flies a real parabola to the right and blows up on impact; the second
-    shot also knocks over a tiny range target on the right horizon.
+    Concept: a nearly flat range floor (row 10 + 1 px of hill relief) with
+    trees standing on it at irregular gaps.  The tank sits left-of-centre on
+    its tracks, its turret elevates twice per loop, the gun recoils for two
+    frames and a shell flies a real parabola to the right; shot A bursts on
+    the middle hill, shot B bursts in the stickman's head and knocks it over.
 
     Loop math / seam argument
     -------------------------
-    * Scroll: frame ``i`` samples offset ``(i * T) // n`` into the period-22
-      profile, with ``T = (n // 22) * 22`` the largest whole number of periods
-      that fits in one loop (T = 22 / 44 / 110 for n = 30 / 48 / 120).  Since
-      ``T <= n`` the offset steps 0 or 1 px per frame only (<= 1 px/frame at
-      n = 120), and since ``T`` is a multiple of the period,
-      ``offset(n) == offset(0) (mod 22)``; indeed ``offset(n-1)`` is exactly
-      one period-step behind, so the seam carries an ordinary 1 px scroll step
-      and d[n-1] is the same size as a typical frame delta.
-    * Hull height = profile row under the hull centre minus one, and the
-      profile slope is <= 1, so the tank also moves <= 1 px/frame.
-    * Events: raise/fire/flight/burst live strictly inside ``0.045 .. 0.83``
-      of the loop.  At ``u = 0`` and ``u -> 1`` the turret is level, the gun is
-      silent, the target is upright: the two seam pictures differ only by the
-      1 px scroll step above.
-    * Nothing translates faster than 1 px/frame at n = 120 (shell: dx
-      = 17/29, dy <= (3 + 16)/29 per step).  The only on/off changes are the
-      windowed burst and the one target flip, both inside (0, 1); the dunes
+    * The ground, the hill profile and all three trees are painted from
+      constants every frame - byte-identical forever (no flicker), and they
       guarantee blanks == 0.
+    * Nothing scrolls any more: the only translations are the two shells,
+      which at n = 120 step dx = 12/29 and 24/29 px horizontally and
+      <= 19/29 px vertically per frame (<= 1 px/frame in each axis, rounded).
+      Raise, fire, flight, burst and the tip-over are all inside
+      (0.045n, 0.770n + 5), which ends well before frame n-1 for n = 30/48/120.
+    * At u = 0 and u -> 1 the scene is identical: level turret, no shell,
+      no burst, stickman upright, same static scape -> d[n-1] = 0, so the
+      seam is <= 2 * med for every med (including med = 0).
     """
     n = int(n_frames)
-    frames = _drc_frames(n)
-    scroll_total = (n // _TANK_PERIOD) * _TANK_PERIOD   # whole periods / loop
+    frames = _TAN_frames(n)
 
-    raise_a, fire_a, imp_a = _drc_fr(0.045, n), _drc_fr(0.100, n), _drc_fr(0.350, n)
-    raise_b, fire_b, imp_b = _drc_fr(0.465, n), _drc_fr(0.520, n), _drc_fr(0.770, n)
-    x0 = 10                       # hull left edge, left of panel centre
-    hull_col = x0 + 4            # column the hull rests on
-    muzzle_col = x0 + 10
+    raise_a = _TAN_fr(0.045, n)
+    fire_a = _TAN_fr(0.100, n)
+    imp_a = _TAN_fr(0.350, n)
+    raise_b = _TAN_fr(0.465, n)
+    fire_b = _TAN_fr(0.520, n)
+    imp_b = _TAN_fr(0.770, n)
+    x0 = _TAN_X0
 
-    def _tops(i):
-        off = (i * scroll_total) // n
-        return [_TANK_DUNES[(x + off) % _TANK_PERIOD] for x in range(_DRC_COLS)]
+    # static scenery, built once and OR-ed into every frame
+    ground = np.zeros((_TAN_ROWS, _TAN_COLS), dtype=bool)
+    for _x in range(_TAN_COLS):
+        ground[_TAN_GTOP[_x]:, _x] = True
+    greenery = np.zeros((_TAN_ROWS, _TAN_COLS), dtype=bool)
+    for _art, _tx in _TAN_TREES:
+        _TAN_blit(greenery, _art, _tx, _TAN_TREE_Y - _art.shape[0])
 
-    # Shell endpoints are frozen at fire time so the parabola is a smooth curve.
-    tops_fa, tops_fb = _tops(fire_a), _tops(fire_b)
-    tops_ia, tops_ib = _tops(imp_a), _tops(imp_b)
-    muz_a = (muzzle_col, tops_fa[hull_col] - 5)
-    muz_b = (muzzle_col, tops_fb[hull_col] - 5)
-    land_a = (31, tops_ia[31] - 1)          # shot A: bare dune
-    land_b = (37, tops_ib[37] - 4)          # shot B: the target's plate
+    muz = _TAN_MUZ
+    land_a = (29, _TAN_GTOP[29] - 1)  # shot A: the middle hill crest
+    land_b = (41, 4)                  # shot B: the stickman's head
 
     for i in range(n):
         f = frames[i]
-        tops = _tops(i)
-        _drc_ground(f, tops)
+        f |= ground                   # 1 px floor + hill relief, static
+        f |= greenery                 # three static trees, static
 
-        # distant target - it stands on the scrolling dune so it tracks it 1:1
+        # stickman target: tips over inside the shot-B impact window,
+        # upright again (and for good) five frames later
         hit = imp_b <= i < imp_b + _TANK_BURST_LEN
-        art = _TANK_TARGET_DOWN if hit else _TANK_TARGET
-        _drc_blit(f, art, 36, tops[37] - art.shape[0])
+        _TAN_blit(f, _TAN_STICK_TIP if hit else _TAN_STICK,
+                  _TAN_STICK_X, _TAN_ROWS - 1 - _TAN_STICK.shape[0])
 
-        # impacts: five windowed burst phases, gone well before the seam
-        for imp, (bx, by) in ((imp_a, land_a), (imp_b, land_b)):
-            e = i - imp
-            if 0 <= e < _TANK_BURST_LEN:
-                for dx, dy in _TANK_BURST[e]:
-                    yy, xx = by + dy, bx + dx
-                    if 0 <= yy < _DRC_ROWS and 0 <= xx < _DRC_COLS:
-                        f[yy, xx] = True
+        # impacts: five windowed burst phases, gone long before the seam
+        for _imp, (_bx, _by) in ((imp_a, land_a), (imp_b, land_b)):
+            _e = i - _imp
+            if 0 <= _e < _TANK_BURST_LEN:
+                for _dx, _dy in _TANK_BURST[_e]:
+                    _yy, _xx = _by + _dy, _bx + _dx
+                    if 0 <= _yy < _TAN_ROWS and 0 <= _xx < _TAN_COLS:
+                        f[_yy, _xx] = True
 
-        # shells: single glowing pixel on a real parabola
-        for fire, imp, muz, land in ((fire_a, imp_a, muz_a, land_a),
-                                     (fire_b, imp_b, muz_b, land_b)):
-            if fire <= i < imp:
-                span = max(2, imp - fire)
-                t = (i - fire) / float(span - 1)
-                xs = muz[0] + (land[0] - muz[0]) * t
-                ys = (muz[1] + (land[1] - muz[1]) * t
-                      - 4 * _TANK_ARC * t * (1.0 - t))
-                yy, xx = int(round(ys)), int(round(xs))
-                if 0 <= yy < _DRC_ROWS and 0 <= xx < _DRC_COLS:
-                    f[yy, xx] = True
+        # shells: one glowing pixel on a real parabola, over the open sky
+        for _fire, _imp, _land in ((fire_a, imp_a, land_a),
+                                   (fire_b, imp_b, land_b)):
+            if _fire <= i < _imp:
+                _span = max(2, _imp - _fire)
+                _t = (i - _fire) / float(_span - 1)
+                _xs = muz[0] + (_land[0] - muz[0]) * _t
+                _ys = (muz[1] + (_land[1] - muz[1]) * _t
+                       - 4 * _TANK_ARC * _t * (1.0 - _t))
+                _yy, _xx = int(round(_ys)), int(round(_xs))
+                if 0 <= _yy < _TAN_ROWS and 0 <= _xx < _TAN_COLS:
+                    f[_yy, _xx] = True
 
-        # hull: turret up between raise and shot, 2-frame recoil jitter on fire
-        elevated = raise_a <= i <= fire_a or raise_b <= i <= fire_b
-        recoil = (0 <= i - fire_a < 2) or (0 <= i - fire_b < 2)
-        art = _TANK_ELEVATED if elevated else _TANK_LEVEL
-        _drc_blit(f, art, x0 - (1 if recoil else 0),
-              tops[hull_col] - art.shape[0])
+        # hull: turret up between raise and shot, 2-frame recoil jitter
+        _elevated = raise_a <= i <= fire_a or raise_b <= i <= fire_b
+        _recoil = (0 <= i - fire_a < 2) or (0 <= i - fire_b < 2)
+        _art = _TANK_ELEVATED if _elevated else _TANK_LEVEL
+        _TAN_blit(f, _art, x0 - (1 if _recoil else 0),
+                  _TAN_ROWS - 1 - _art.shape[0])
     return frames
 
+# ============================================================ 2: fx_moon ====
 
-# ===================================================================== 2 ===
-# fx_cat_mouse - cartoon chase gag
-# =====================================================================
+_MON_ROWS = 11
+_MON_COLS = 44
 
-_CAT_LIE = _drc_sprite((          # curled up asleep, nose to the right
-    ".......#.#.",
-    "##.....####",
-    "########.##",
-    ".##########",
-    "..########.",
+def _MON_frames(n):
+    """n blank (11, 44) boolean frames."""
+    return [np.zeros((_MON_ROWS, _MON_COLS), dtype=bool) for _ in range(int(n))]
+
+def _MON_sprite(art):
+    h = len(art)
+    w = len(art[0])
+    out = np.zeros((h, w), dtype=bool)
+    for r, line in enumerate(art):
+        if len(line) != w:
+            raise ValueError("ragged sprite: %r" % (line,))
+        out[r] = [c == "#" for c in line]
+    return out
+
+def _MON_blit(dst, art, x, y):
+    h, w = art.shape
+    x0, y0 = max(0, x), max(0, y)
+    x1, y1 = min(_MON_COLS, x + w), min(_MON_ROWS, y + h)
+    if x0 < x1 and y0 < y1:
+        dst[y0:y1, x0:x1] |= art[y0 - y:y1 - y, x0 - x:x1 - x]
+
+def _MON_fr(frac, n):
+    return int(round(float(frac) * int(n)))
+
+# Floor: row 10 lit everywhere + a 1 px relief line on four irregular low
+# humps (never 3 lit rows in a column) so the horizon keeps some shape.
+_MON_HILLS = ((0, 3), (9, 13), (26, 30), (37, 43))
+_MON_GTOP = [9 if any(_lo <= _x <= _hi for _lo, _hi in _MON_HILLS) else 10
+             for _x in range(_MON_COLS)]
+
+# Three distinct static trees standing on the floor line, irregular gaps
+# (cols 0-5 .. 15-19 .. 39-43 => 9, 19), 8 / 5 / 6 px tall.
+_MON_TREE_ROUND = _MON_sprite((       # tall round crown + trunk, 6 wide
+    "..####",
+    ".#####",
+    "######",
+    "#####.",
+    "..###.",
+    "..#...",
+    "..#...",
+    "..#...",
 ))
-_CAT_STAND = _drc_sprite((        # awake, standing alert
-    ".......#.#.",
-    "#......####",
-    ".#######.##",
-    ".##########",
-    ".#.#....#.#",
-    ".#.#....#.#",
-))
-_CAT_RUN_A = _drc_sprite((        # dash, legs stretched fore/aft
-    ".......#.#.",
-    "##.....####",
-    "########.##",
-    ".##########",
-    ".#........#",
-))
-_CAT_RUN_B = _drc_sprite((        # dash, legs gathered under the belly
-    ".......#.#.",
-    "##.....####",
-    "########.##",
-    ".##########",
-    "...#.##.#..",
-))
-_CAT_SKID = _drc_sprite((         # braked at the hole: tail up, paws buried
-    "#......#.#.",
-    "##.....####",
-    "########.##",
-    ".##########",
-    "..#........",
-))
-_CAT_LOOK = _drc_sprite((         # "...the mouse vanished!" - head cocked, tail up
-    "##....#.#..",
-    ".......####",
-    ".#######.##",
-    ".##########",
-    ".#.#....#.#",
-    ".#.#....#.#",
-))
-_CAT_WALK_A = _drc_sprite((       # trot home
-    ".......#.#.",
-    "#......####",
-    ".#######.##",
-    ".##########",
-    ".#.#....#.#",
-    ".#.#....#.#",
-))
-_CAT_WALK_B = _drc_sprite((
-    ".......#.#.",
-    "#......####",
-    ".#######.##",
-    ".##########",
-    ".#.#....#.#",
-    "#..#...#..#",
-))
-_MOUSE_PEEK = _drc_sprite((
-    ".#.#.",
-    "##.##",
+_MON_TREE_PINE = _MON_sprite((        # little conifer, 5 wide
+    "..#..",
+    ".###.",
     "#####",
+    ".###.",
+    "..#..",
 ))
-_MOUSE_DIVE1 = _drc_sprite((
-    ".#.#.",
+_MON_TREE_BUSH = _MON_sprite((        # squat oval crown, 5 wide
+    ".###.",
     "#####",
+    "####.",
+    ".###.",
+    "..#..",
+    "..#..",
 ))
-_MOUSE_DIVE2 = _drc_sprite((
-    "..###",
-))
-_CAT_DUST_RAYS = ((-1, 0), (1, 0), (-1, -1), (1, -1))
-_CAT_BREATH_CYCLES = 6        # integer breathing cycles per loop -> seam-safe
+_MON_TREES = ((_MON_TREE_ROUND, 0), (_MON_TREE_PINE, 15), (_MON_TREE_BUSH, 39))
 
-
-def fx_cat_mouse(n_frames, **_):
-    """Cartoon chase gag that ends exactly in its starting pose.
-
-    Concept: a cat sleeps on the left while a mouse peeks from a hole at the
-    right edge; the cat wakes, bolts across the panel (<= 1 px/frame), the
-    mouse dives in, the cat skids to a stop at the hole in a puff of dust,
-    looks around because the mouse is gone, trots all the way back and lies
-    down again before the loop wraps.
-
-    Beats (fractions of the loop, all windowed strictly inside (0, 1))
-        0.045-0.420   the mouse is out at the hole (one rare peek window)
-        0.135         cat wakes (lying -> standing pose swap)
-        0.175-0.535   dash, x 2 -> 31 = 29 px over 0.36 n  (0.67 px/frame)
-        0.420-0.460   mouse dives in, then is gone for good
-        0.535-0.585   skid at the hole + windowed dust puff (gone by 0.585)
-        0.585-0.645   pose shift: the mouse vanished
-        0.645-0.935   trot home, x 31 -> 2 = 29 px over 0.29 n  (0.86 px/frame)
-        0.935-0.945   stands at the nap spot
-        0.945-1.0     lies down and holds the sleeping pose
-
-    Loop math / seam argument
-    -------------------------
-    The story is deliberately bracketed by two dwells: frames 0 .. 0.045 n and
-    0.945 n .. n-1 all show the same sleeping cat at the same nap spot in the
-    same breathing rest phase.  Breathing is the cadence ``(6 * u + phase) % 1``
-    (6 integer cycles per loop) and only lifts the body when that phase sits in
-    [0.25, 0.5), which is false at both u = 0 and u -> 1, and also false at the
-    two wake/sleep boundaries (their phases fall in the resting half).  No
-    event reaches the seam, so frame n-1 and frame 0 are pixel-identical:
-    d[n-1] = 0 <= 2 * med.  All contiguous motion is <= 1 px/frame (positions
-    are floors of lines whose slope is < 1); pose, leg and dust changes are
-    discrete swaps.  The floor silhouette plus the sleeping cat mean blanks == 0.
-    """
-    n = int(n_frames)
-    frames = _drc_frames(n)
-
-    peek_s = _drc_fr(0.045, n); wake = _drc_fr(0.135, n)
-    dash_s = _drc_fr(0.175, n); dash_e = _drc_fr(0.535, n)
-    dive1 = _drc_fr(0.420, n); dive2 = _drc_fr(0.440, n)
-    mouse_out = _drc_fr(0.460, n)
-    skid_e = _drc_fr(0.585, n); look_e = _drc_fr(0.645, n)
-    trot_s = look_e; trot_e = _drc_fr(0.935, n); lie = _drc_fr(0.945, n)
-    x_start, x_hole = 2, 31           # 29 px each way
-    span = x_hole - x_start
-
-    for i in range(n):
-        u = i / n
-        f = frames[i]
-
-        # floor + mouse hole: static scenery, byte-identical every frame
-        f[9:, :] = True
-        f[9:, 40:] = False
-
-        asleep = i < wake or i >= lie
-        bob = 1 if (asleep and 0.25 <= (u * _CAT_BREATH_CYCLES) % 1 < 0.5) else 0
-
-        if i < wake:                                   # nap spot
-            pose, x = _CAT_LIE, x_start
-        elif i < dash_s:                               # wakes up
-            pose, x = _CAT_STAND, x_start
-        elif i < dash_e:                               # bolt for the hole
-            x = x_start + min(span * (i - dash_s) // max(1, dash_e - dash_s),
-                               span)
-            step = max(1, (dash_e - dash_s) // 8)
-            pose = _CAT_RUN_A if ((i - dash_s) // step) % 2 == 0 else _CAT_RUN_B
-        elif i < skid_e:                               # skid
-            pose, x = _CAT_SKID, x_hole
-        elif i < look_e:                               # puzzled
-            pose, x = _CAT_LOOK, x_hole
-        elif i < trot_e:                               # trot home
-            x = x_hole - min(span * (i - trot_s) // max(1, trot_e - trot_s),
-                              span)
-            step = max(1, (trot_e - trot_s) // 6)
-            pose = _CAT_WALK_A if ((i - trot_s) // step) % 2 == 0 else _CAT_WALK_B
-        elif i < lie:                                  # sits down
-            pose, x = _CAT_STAND, x_start
-        else:                                          # asleep again
-            pose, x = _CAT_LIE, x_start
-        _drc_blit(f, pose, x, 9 - pose.shape[0] - bob)
-
-        # one rare peek: in, half out, then swallowed by the hole
-        if peek_s <= i < dive1:
-            _drc_blit(f, _MOUSE_PEEK, 39, 6)
-        elif dive1 <= i < dive2:
-            _drc_blit(f, _MOUSE_DIVE1, 39, 7)
-        elif dive2 <= i < mouse_out:
-            _drc_blit(f, _MOUSE_DIVE2, 39, 8)
-
-        # skid dust: rays travel exactly 1 px/phase and are gone after 0.585
-        if dash_e <= i < skid_e:
-            r = min(i - dash_e + 1, 4)
-            for rx, ry in ((0, 0),) + _CAT_DUST_RAYS:
-                xx, yy = 25 + rx * r, 8 + ry * r
-                if 0 <= yy < _DRC_ROWS and 0 <= xx < _DRC_COLS:
-                    f[yy, xx] = True
-    return frames
-
-
-# ===================================================================== 3 ===
-# fx_moon - moonrise over the dunes
-# =====================================================================
-
-_MOON_DUNES = (9, 9, 8, 8, 7, 7, 8, 8, 9, 9, 8, 7,
-               6, 6, 7, 8, 8, 9, 9, 9, 9, 9, 9, 9,
-               9, 9, 9, 9, 8, 8, 7, 7, 8, 9, 9, 8,
-               7, 6, 6, 7, 8, 8, 9, 9)          # flat, 44 px wide; cols 19-25
-                                                # lie flat so the wolf stands
-                                                # on the skyline, not in it
-
-_MOON_STARS = (              # (x, y, integer cycles per loop, phase, flare?)
-    # rows 0..3 only, columns clear of the fence posts, shapes never overlap.
-    # Every phase stays out of [0, c/n) and [0.5, 0.5+c/n) for n in
-    # 30/48/120, i.e. no star can flip across the loop seam -> seam delta 0.
-    (2, 1, 3, 0.24, True), (6, 0, 4, 0.75, False),
-    (10, 2, 3, 0.29, True), (15, 0, 5, 0.80, False),
-    (18, 1, 4, 0.35, True), (21, 0, 6, 0.85, False),
-    (26, 1, 3, 0.40, True), (31, 0, 4, 0.90, False),
-    (34, 1, 5, 0.45, True), (39, 2, 4, 0.95, False),
-    (42, 2, 3, 0.48, True), (23, 0, 5, 0.72, False),
+# Stars: integer cycles per loop, phases kept from the original table (they
+# stay out of the two flip windows for n in 30/48/120 -> seam delta 0).
+# Shapes: 0 = 1 px, 1 = 2 px pair, 2 = tiny 5 px plus (only two of them).
+_MON_STARS = (             # (x, y, cycles, phase, shape-kind)
+    (2, 1, 3, 0.24, 0), (6, 0, 4, 0.75, 1),
+    (10, 2, 3, 0.29, 2), (15, 0, 5, 0.80, 0),
+    (18, 1, 4, 0.35, 1), (21, 0, 6, 0.85, 0),
+    (26, 1, 3, 0.40, 0), (31, 0, 4, 0.90, 1),
+    (34, 1, 5, 0.45, 2), (39, 2, 4, 0.95, 0),
+    (42, 2, 3, 0.48, 1), (23, 0, 5, 0.72, 0),
 )
-_MOON_ARC = 6                 # rise height of the arc, px
+_MON_STAR_SHAPES = (
+    ((0, 0),),
+    ((0, 0), (0, 1)),
+    ((0, 0), (-1, 0), (1, 0), (0, -1), (0, 1)),
+)
 
-_MOON_DISC = _drc_sprite((
+# Moon: y0 = 12 blits rows 10..14 -> fully hidden behind the floor line at
+# both window ends; arc of 10 px lifts the disc to rows 0..4 mid-loop so it
+# clears the tree tops (>= row 5) instead of washing through them.
+_MOON_ARC = 10
+_MOON_Y0 = 12
+
+_MOON_DISC = _MON_sprite((
     ".###.",
     "#.###",
     "#####",
     "###.#",
     ".###.",
 ))
-_WOLF_SIT = _drc_sprite((
+_MON_WOLF_SIT = _MON_sprite((
     "....#.#",
     "....###",
     "....###",
@@ -5857,7 +5839,7 @@ _WOLF_SIT = _drc_sprite((
     "#######",
     "#######",
 ))
-_WOLF_STAND = _drc_sprite((
+_MON_WOLF_STAND = _MON_sprite((
     "....#.#",
     "....###",
     "#######",
@@ -5865,7 +5847,7 @@ _WOLF_STAND = _drc_sprite((
     "#.#..#.",
     "#.#..#.",
 ))
-_WOLF_HOWL = _drc_sprite((
+_MON_WOLF_HOWL = _MON_sprite((
     ".....##",
     "....###",
     "...####",
@@ -5873,116 +5855,77 @@ _WOLF_HOWL = _drc_sprite((
     "#######",
     "#######",
 ))
-_WOLF_POSES = (0.30, 0.45, 0.72)   # sit -> stand -> howl -> sit, inside window
-
+_MON_WOLF_POSES = (0.30, 0.45, 0.72)   # sit -> stand -> howl -> sit
 
 def fx_moon(n_frames, **_):
-    """Moonrise over the dunes - rare, staged and calm.
+    """Moonrise over a footnote-thin night floor with three static trees.
 
-    Concept: a static night skyline (rolling dunes with a fence line strung
-    across them) under twinkling stars.  A moon rises from behind the dunes on
-    the left, arcs up and over and sets behind them on the right; while it is
-    up, a wolf standing bottom-centre morphs through the staged poses
-    sit -> stand -> howl -> sit, sitting down again before the moon sets.
+    Concept: a flat night floor (row 10 + 1 px of low dune relief) with three
+    different trees standing on it at irregular gaps, under small twinkling
+    stars.  A moon rises from behind the left treeline, arcs high across the
+    sky and sets behind the right one; while it is up a wolf bottom-centre
+    morphs sit -> stand -> howl -> sit.
 
     Loop math / seam argument
     -------------------------
-    * Stars are pure cadences: the pixel at (x, y) is on when
-      ``(u * cycles + phase) % 1 < 0.5`` with ``cycles`` an integer per loop,
-      so frame n-1 steps into frame 0 with the same rule as every other wrap.
-    * The moon is windowed strictly inside (0, 1): it is only drawn while
-      ``ms <= i <= me`` (0.10 .. 0.90 of the loop), and at both ends of
-      that window its centre sits exactly ``dune + 2`` rows behind the skyline,
-      i.e. completely occluded - so it eases into and out of visibility behind
-      the dunes and is absent at u = 0 and at u -> 1 (seam contribution 0).
-      Inside the window the centre follows cx = 4 + 36 t, cy = y0 - 4 H t(1-t)
-      with t = (i - ms)/(me - ms), i.e. steps of 0.38 px horizontally and
-      <= 0.25 px vertically per frame at n = 120 (<= 1 px/frame, rounded).
-    * The wolf only changes pose at u = 0.30 / 0.45 / 0.72 - all strictly
-      inside the moon window - and holds the sitting pose outside it, so
-      frame n-1 and frame 0 carry the identical silhouette.
-    * The skyline and fence are painted from constants every single frame, so
-      they never flicker; they also guarantee blanks == 0.
+    * Floor, relief and trees are repainted from constants every frame:
+      identical pixels frame to frame, never flicker, blanks == 0.
+    * Stars are pure cadences: on when ``(u * cycles + phase) % 1 < 0.5`` with
+      integer cycles, so frame n-1 wraps into frame 0 like any other step.
+    * The moon is windowed strictly inside (0, 1) (0.10 .. 0.90 of the loop)
+      and at both ends its centre sits at y0 = 12, i.e. its blit starts on
+      row 10, which is lit floor - completely occluded, seam contribution 0.
+      Inside the window cx = 4 + 36 t and cy = y0 - 4 * ARC * t(1-t), i.e.
+      0.38 px horizontally and <= 0.42 px vertically per frame at n = 120.
+    * The wolf only changes pose at u = 0.30 / 0.45 / 0.72 and holds the sit
+      pose on both sides of that window, so frame n-1 and frame 0 match.
     """
     n = int(n_frames)
-    frames = _drc_frames(n)
-    ms, me = _drc_fr(0.10, n), _drc_fr(0.90, n)
-    moon_y0 = max(_MOON_DUNES[4], _MOON_DUNES[40]) + 2  # hidden behind dunes
+    frames = _MON_frames(n)
+    ms = _MON_fr(0.10, n)
+    me = _MON_fr(0.90, n)
     span = max(1, me - ms)
+
+    ground = np.zeros((_MON_ROWS, _MON_COLS), dtype=bool)
+    for _x in range(_MON_COLS):
+        ground[_MON_GTOP[_x]:, _x] = True
+    greenery = np.zeros((_MON_ROWS, _MON_COLS), dtype=bool)
+    for _art, _tx in _MON_TREES:
+        _MON_blit(greenery, _art, _tx, _MON_ROWS - 1 - _art.shape[0])
 
     for i in range(n):
         u = i / n
         f = frames[i]
 
-        for sx, sy, cyc, ph, bright in _MOON_STARS:      # integer cycles/loop
-            if (u * cyc + ph) % 1.0 < 0.5:
-                # every flare is >= 4 px so a twinkle is worth a few pixels
-                shape = (((sy, sx), (sy - 1, sx), (sy + 1, sx),
-                          (sy, sx - 1), (sy, sx + 1)) if bright else
-                         ((sy, sx), (sy, sx + 1),
-                          (sy + 1, sx), (sy + 1, sx + 1)))
-                for yy, xx in shape:
-                    if 0 <= yy < _DRC_ROWS and 0 <= xx < _DRC_COLS:
-                        f[yy, xx] = True
+        for _sx, _sy, _cyc, _ph, _kind in _MON_STARS:   # integer cycles/loop
+            if (u * _cyc + _ph) % 1.0 < 0.5:
+                for _dy, _dx in _MON_STAR_SHAPES[_kind]:
+                    _yy, _xx = _sy + _dy, _sx + _dx
+                    if 0 <= _yy < _MON_ROWS and 0 <= _xx < _MON_COLS:
+                        f[_yy, _xx] = True
 
-        if ms <= i <= me:                               # moonrise window
-            t = (i - ms) / float(span)
-            cx = int(round(4 + 36 * t))
-            cy = int(round(moon_y0 - 4 * _MOON_ARC * t * (1.0 - t)))
-            _drc_blit(f, _MOON_DISC, cx - 2, cy - 2)
+        if ms <= i <= me:                                # moonrise window
+            _t = (i - ms) / float(span)
+            _cx = int(round(4 + 36 * _t))
+            _cy = int(round(_MOON_Y0 - 4 * _MOON_ARC * _t * (1.0 - _t)))
+            _MON_blit(f, _MOON_DISC, _cx - 2, _cy - 2)
 
-        for x in range(_DRC_COLS):                          # static skyline+fence
-            d = _MOON_DUNES[x]
-            f[d:, x] = True
-            if 0 <= d - 1 < _DRC_ROWS:                      # low fence rail
-                f[d - 1, x] = True
-            if x % 8 == 4:                              # fence post every 8 px
-                for r in range(d - 4, d):
-                    if 0 <= r < _DRC_ROWS:
-                        f[r, x] = True
+        f |= ground                                       # static night floor
+        f |= greenery                                     # three static trees
 
-        pose = (_WOLF_SIT if u < _WOLF_POSES[0] else
-                 _WOLF_STAND if u < _WOLF_POSES[1] else
-                 _WOLF_HOWL if u < _WOLF_POSES[2] else _WOLF_SIT)
-        _drc_blit(f, pose, 21, 9 - pose.shape[0])          # feet on the skyline
+        _pose = (_MON_WOLF_SIT if u < _MON_WOLF_POSES[0] else
+                 _MON_WOLF_STAND if u < _MON_WOLF_POSES[1] else
+                 _MON_WOLF_HOWL if u < _MON_WOLF_POSES[2] else _MON_WOLF_SIT)
+        _MON_blit(f, _pose, 21, _MON_ROWS - 1 - _pose.shape[0])
     return frames
-
-
-# ==================================================================== test ===
-def _drc_report(name, fx):
-    """d[i] = pixel XOR between frame i and frame i+1 mod n (n in 30/48/120)."""
-    print("== %s" % name)
-    for n in (30, 48, 120):
-        frames = fx(n)
-        d = [int(np.count_nonzero(frames[i] ^ frames[(i + 1) % n]))
-             for i in range(n)]
-        med = sorted(d)[n // 2]
-        seam = d[-1]
-        ratio = (seam / med) if med else 0.0
-        mx = max(d)
-        blanks = sum(1 for f in frames if not f.any())
-        ok = "OK" if (seam <= 2 * med and blanks == 0) else "FAIL"
-        print(" n=%d med=%d seam=%d ratio=%.2f max=%d blanks=%d %s"
-              % (n, med, seam, ratio, mx, blanks, ok))
-
-
-def _drc_ascii(name, fx, picks):
-    print("-- %s ASCII (n=120, '#' = lit)" % name)
-    frames = fx(120)
-    for i in picks:
-        print("   frame %d" % i)
-        for row in frames[i]:
-            print("   " + "".join("#" if v else "." for v in row))
-
 
 # Effects authored for the badge held VERTICALLY: their artwork is drawn on a
 # 44-tall x 11-wide portrait canvas then transposed into the physical (H, W)
 # frame matrix (flash/PNG unchanged). GIF & terminal previews rotate them
 # upright (portrait=True).
 PORTRAIT_FX = {"palm", "heart-balloons", "pulse-portrait", "rocket",
-                "satellite", "beam", "diver", "beanstalk", "washer",
+                "satellite", "beam", "diver",
                 "periscope", "fishing"}
-
 
 EFFECTS = {
     # Demoscene & Visuals
@@ -6035,11 +5978,9 @@ EFFECTS = {
     "palm":         (fx_palm,         8, False, "Sun over a swaying palm; bird crossing, a coconut dropping, still sand"),
     "rocket":       (fx_rocket,       8, False, "Portrait liftoff: a ship ignites on the pad and climbs out of frame"),
     # Concept batch (portrait first - hold the badge vertically)
-    "satellite":   (fx_satellite,   8, False, "Portrait: a satellite sinks over the planet; one rare streak crosses"),
-    "beam":        (fx_beam,        8, False, "Portrait: a hovering saucer beams up the cow and pockets it"),
+    "satellite":   (fx_satellite,   8, False, "Portrait: a satellite glides down the sky past a swirl of shooting stars"),
+    "beam":        (fx_beam,        8, False, "Portrait: a hovering saucer beams up a stick figure and pockets it"),
     "diver":       (fx_diver,       8, False, "Portrait: a diver holds depth; bubbles race to the surface"),
-    "beanstalk":   (fx_beanstalk,   8, False, "Portrait: golden bean -> stalk -> chick -> the storm blows it flat"),
-    "washer":      (fx_washer,      8, False, "Portrait: a window washer wipes the tower, down and back up"),
     "periscope":   (fx_periscope,   8, False, "Portrait: a submarine scope rises, scans and retracts"),
     "fishing":     (fx_fishing,     8, False, "Portrait: the line drops, a fish nibbles exactly once, then leaves"),
     "drive":       (fx_drive,       8, False, "Night drive: a car cruises rolling hills past swaying street lamps"),
@@ -6062,7 +6003,6 @@ EFFECTS = {
     "live":         (fx_live,         8, False, "REC: blinking recording dot on the left, static LIVE banner"),
 }
 
-
 # ==============================================================================
 # EXPORT, IN-PLACE TERMINAL SIMULATOR & USB FLASHING
 # ==============================================================================
@@ -6084,7 +6024,6 @@ def save_spritesheet(frames, filename, rotate_180=False):
     img.save(filename)
     kb = (len(frames) * BYTES_PER_FRAME) / 1024
     print(f"[+] Saved {filename:<28} ({img.width}x{img.height}, {len(frames)} frames, {kb:.1f} KB payload)")
-
 
 def save_gif(frames, filename, fps=18, portrait=False):
     """Animated preview. portrait=True renders PORTRAIT_FX frames upright
@@ -6109,7 +6048,6 @@ def save_gif(frames, filename, fps=18, portrait=False):
         loop=0,
     )
     print(f"[+] Saved GIF preview: {filename}")
-
 
 def terminal_preview(name, frames, fps=18, loops=2, portrait=False):
     """In-place, true-aspect-ratio Unicode half-block terminal simulator (exact 11 rows).
@@ -6309,7 +6247,6 @@ def flash_to_badge(png_paths, speeds, python_bin, flasher_script):
         sys.exit(exc.returncode)
     print("[+] Badge flashed successfully!")
 
-
 def main():
     parser = argparse.ArgumentParser(
         description="Procedural Demoscene Generator & USB Flasher for 44x11 LED Badges"
@@ -6491,7 +6428,6 @@ def main():
 
     if args.flash:
         flash_to_badge(generated_pngs, generated_speeds, args.python, args.flasher)
-
 
 if __name__ == "__main__":
     main()
