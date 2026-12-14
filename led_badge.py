@@ -5029,8 +5029,10 @@ def _draft_metrics(name, fn, n):
 _SKT_ROWS = 11
 _SKT_COLS = 44
 _SKT_CENTER = 21                 # camera-fixed board column
-_SKT_FLOOR = 10                  # THE floor: one filled row, static
-_SKT_DECK = 8                    # deck row while rolling (wheels row 9)
+# NO filled floor row (review): the panel's bottom border IS the ground --
+# row 10 lights only where something physically stands on it (wheels,
+# obstacle bases, dust).  The freed row goes back to the figure.
+_SKT_DECK = 9                    # deck while rolling: wheels sit on row 10
 _SKT_SCROLL = 44                 # world px travelled per loop
 _SKT_WORLD = 44                  # world pattern period == scroll -> exact seam
 _SKT_X0 = 15                     # art local col j -> abs col 15 + j (j 6 == 21)
@@ -5069,14 +5071,14 @@ def _skt_obstacle_cells(col, kind):
     a one pixel shift of the drawn shape - no teleport at the panel edges.
     """
     w = _SKT_WIDTH[kind]
-    if kind == "box":                       # 3 x 2 block, rows 8 and 9
+    if kind == "box":                       # 3 x 2 block, rows 9 and 10
         return [(r, (col + k) % _SKT_COLS)
-                for k in range(w) for r in (8, 9)]
-    if kind == "rail":                      # bar on row 8 + two posts on 9
-        cells = [(8, (col + k) % _SKT_COLS) for k in range(w)]
-        cells += [(9, col % _SKT_COLS), (9, (col + w - 1) % _SKT_COLS)]
+                for k in range(w) for r in (9, 10)]
+    if kind == "rail":                      # bar on row 9 + two posts on 10
+        cells = [(9, (col + k) % _SKT_COLS) for k in range(w)]
+        cells += [(10, col % _SKT_COLS), (10, (col + w - 1) % _SKT_COLS)]
         return cells
-    return [(9, (col + k) % _SKT_COLS) for k in range(w)]   # low ledge
+    return [(10, (col + k) % _SKT_COLS) for k in range(w)]  # low ledge
 
 # ---- trick choreography ---------------------------------------------------
 # Keyed by dx of the obstacle's LEADING edge, so every obstacle fires from the
@@ -5089,62 +5091,71 @@ def _skt_board_row(dx, kind):
     if dx > _SKT_START[kind] or dx < _SKT_END[kind]:
         return _SKT_DECK
     if not _SKT_TALL[kind]:
-        # low ledge: anticipation on the ground, then a clean two row hop
-        return _SKT_DECK if dx >= 3 else 7
+        # low ledge: anticipation on the ground, then a clean one row hop
+        return _SKT_DECK if dx >= 3 else 8
     if dx >= 3:                     # anticipation frames, still rolling
         return _SKT_DECK
     if dx >= -1:                    # four step climb, one row per frame
-        return {2: 7, 1: 6, 0: 5, -1: 4}[dx]
-    q = -_SKT_WIDTH[kind] + 2       # last frame at peak height (deck row 4)
+        return {2: 8, 1: 7, 0: 6, -1: 5}[dx]
+    q = -_SKT_WIDTH[kind] + 2       # last frame at peak height (deck row 5)
     if dx >= q:
-        return 4                    # float over the obstacle
-    return {q - 1: 5, q - 2: 6, q - 3: 7}[dx]   # one row per frame back down
+        return 5                    # float over the obstacle
+    return {q - 1: 6, q - 2: 7, q - 3: 8}[dx]   # one row per frame back down
 
 # ---- sprite art (local col j -> abs col 15 + j; j 6 is the board centre) --
-# Ground sprites are exactly 7 rows and anchor at ``board_row - 7``, so they
-# fit the panel even while the deck sits one row high; the airborne sprite is
-# 4 rows and anchors at ``board_row - 4``.
+# Ground sprites are now EIGHT rows and anchor at ``board_row - 8``: with
+# the floor row gone the figure fills rows 1..8 while rolling and 0..7
+# during the ledge hop -- never clipped.  The airborne sprite is 5 rows,
+# anchored at ``board_row - 5`` (peak row 5 -> rows 0..4).
 _SKT_DECK_FULL = "....#####...."            # abs 19..23
 _SKT_DECK_SLIVER = ".....###....."          # edge-on: a 3 px sliver
 # The figure (review: the skater read badly and the air pose had THREE
 # disconnected blobs floating at the top of the panel).  Every sprite below
 # is ONE connected component from its helmet down to its feet, and uses
 # every row it is given: no empty top row, no stray pixel, no hole.
-_SKT_HEAD = ("......##.....",                # helmet top, centred on the deck
-             ".....####....")                # head + face leaning forward
-_SKT_TORSO_OUT = ("...#######...",            # both arms flung wide, level
-                  ".....###.....")           # narrow torso so the arms read
-_SKT_TORSO_BENT = (".....###.....",          # shoulders level over the board
-                   "...#######...")          # hands carried low and wide
-_SKT_CROUCH_BODY = ("......##.....",         # head high, body folded under it
+# SIMPLIFIED, chunky figure using the extra row (review: the old skater was
+# still no good -- three heavy masses, no tick marks): helmet + face, an
+# arms/chest/hips block, then thighs / shins / feet.  All connected.
+_SKT_HEAD = ("......##.....",                # helmet
+             ".....####....")                # head + face, leaning forward
+_SKT_TORSO_OUT = ("...#######...",           # arms flung wide, level
+                  "....######...",           # chest, one solid mass
+                  "....######...")           # hips
+_SKT_TORSO_BENT = ("....######...",          # shoulders high
+                   "...#######...",          # hands carried at mid height
+                   "....######...")          # hips
+_SKT_CROUCH_BODY = ("......##.....",         # helmet (fold: no long chest)
                     ".....####....",         # head + face
-                    "...#######...",         # arms wide for balance
-                    "....######...",         # bent torso, one solid block
-                    "....##.#.....",         # thighs folded over the trucks
-                    ".....#.#.....",         # shins
-                    "....####.....")         # feet welded to the deck
-_SKT_LEGS_A = ("....##.##....",              # thighs bowed over the trucks
-               ".....#.#.....",              # shins
-               "....####.....")              # feet planted on the deck
-_SKT_LEGS_B = ("...##..##....",              # wider, deeper stance
-               "...#...#.....",              # shins splayed out
+                    "..#########..",         # arms thrown wide
+                    "...#######...",         # bent torso block
+                    "....######...",         # hips
+                    "...##...##...",         # knees folded wide
+                    "...#.....#...",         # shins splayed
+                    "...#######...")         # feet across the deck
+_SKT_LEGS_A = ("....##.##....",              # thighs over the trucks
+               "....#...#....",              # shins
                "...#######...")              # feet across the whole deck
-_SKT_AIR_UP = ("..#.......#..",              # hands thrown up high...
-               "..#..###..#..",              # ...forearms + head below them
-               "..#########..",              # shoulders tie it all together
-               ".....#.#.....")              # legs over the deck
-_SKT_AIR_OUT = (".....###.....",             # head, level with everything
+_SKT_LEGS_B = ("...##...##...",              # deeper, wider stance
+               "...#.....#...",              # shins splayed out
+               "...#######...")              # feet across the whole deck
+_SKT_AIR_UP = ("..#.......#..",              # hands thrown up high
+               "..#..###..#..",              # forearms + head below them
+               "..#########..",              # shoulders tie it together
+               "....##.##....",              # thighs
+               ".....#.#.....")              # shins over the deck
+_SKT_AIR_OUT = (".....####....",             # head
                 "..#########..",             # arms flung out for balance
+                "....######...",             # chest
                 "....##.##....",             # thighs
                 ".....#.#.....")             # shins over the deck
 
-# landing dust: (row, abs col), drifting one px back per frame.  Rows 6/7 are
-# always clear of the obstacles (rows 8/9), so it can never merge into a box.
-_SKT_DUST_BOX = {-5: ((6, 18), (7, 17)),
-                 -6: ((6, 17), (7, 16)),
-                 -7: ((6, 16), (7, 15))}
-_SKT_DUST_RAIL = {-9: ((6, 20), (7, 19)),
-                  -10: ((6, 19), (7, 18))}
+# landing dust: (row, abs col), drifting one px back per frame.  Rows 7/8
+# always clear the obstacles (now rows 9/10), so it never merges into them.
+_SKT_DUST_BOX = {-5: ((7, 18), (8, 17)),
+                 -6: ((7, 17), (8, 16)),
+                 -7: ((7, 16), (8, 15))}
+_SKT_DUST_RAIL = {-9: ((7, 20), (8, 19)),
+                  -10: ((7, 19), (8, 18))}
 
 def _skt_cells(art):
     """[(row, abs col)] for an ASCII sprite."""
@@ -5218,7 +5229,7 @@ def _skt_layers(n, i):
     # body
     lean = ((i * _SKT_LEAN_K) // n) % 2 == 1
     head_check = ((i * _SKT_HEAD_K) // n) % 2 == 1
-    if board >= 7:                              # on / near the ground
+    if board >= 8:                              # on / near the ground
         if crouch:
             art = _SKT_CROUCH_BODY
         else:
@@ -5233,9 +5244,9 @@ def _skt_layers(n, i):
             if r < 2:
                 c += 1 if head_check else 0
             cells.append((r, c))
-        body += [(board - 7 + r, c) for r, c in cells]
+        body += [(board - 8 + r, c) for r, c in cells]
     else:                                       # airborne, deck anchored
-        body += [(board - 4 + r, c)
+        body += [(board - 5 + r, c)
                  for r, c in _skt_cells(_SKT_AIR_UP if arm_out
                                         else _SKT_AIR_OUT)]
 
@@ -5254,13 +5265,15 @@ def fx_skate(n_frames, **_):
 
     Concept
     -------
-    One floor only: row 10 is a single filled row, painted pixel identically
-    in every frame, so rows 0..9 are free canvas.  The world scrolls beneath
-    the camera on the integer accumulator ``s0 = (i * 44) // (n - 1)``: three
+    NO filled floor row (review): the panel's bottom border IS the ground --
+    row 10 lights only where something actually stands on it, so the whole
+    panel is free canvas and the figure gains a full row of height.  The
+    world scrolls beneath the camera on the integer accumulator
+    ``s0 = (i * 44) // (n - 1)``: three
     obstacles of genuinely different widths live in one 44 px world cycle
 
         box   w=3, 2 rows tall, world x  4  -> OLLIE (deck 4 rows up)
-        ledge w=5, 1 row tall,   world x 17  -> short two-row hop
+        ledge w=5, 1 row tall,   world x 17  -> short one-row hop
         rail  w=7, bar on two posts, x 31  -> KICKFLIP
 
     and every trick triggers off the distance to its OWN leading edge, so the
@@ -5272,12 +5285,13 @@ def fx_skate(n_frames, **_):
 
     Sprite
     ------
-    A 7 row ground figure - head with a face, either arm flung wide or
-    carried low, torso, bowed knees, shins and two feet welded over the
-    trucks - plus a 7 row crouch (head dropped, arms wide, knees folded) and
-    a 4 row airborne figure anchored to the deck, so board and body always
-    move together and the deck stays "glued under the feet" 4 rows up at the
-    peak.  The kickflip turns the deck through full -> edge-on sliver ->
+    A SIMPLIFIED EIGHT row ground figure (review: still no good before) in
+    three chunky masses - helmet + face, arms/chest/hips block, thighs +
+    shins + feet welded over the trucks - plus an 8 row crouch and a 5 row
+    airborne figure, all anchored one row above the deck, so board and body
+    always move together and the deck stays "glued under the feet" 4 rows
+    up at the peak.  With the floor fill gone the figure uses rows 1..8
+    while rolling (it used to stop at row 7).  The kickflip turns the deck through full -> edge-on sliver ->
     inverted (wheels above the deck) -> sliver -> full while it floats over
     the rail.  Landing dust is keyed to dx (hence strictly periodic).
     Review removed the stray trailing dashes that hung mid-air beside the
@@ -5291,15 +5305,17 @@ def fx_skate(n_frames, **_):
     obstacle, dx window, flip state and dust puff therefore repeats itself at
     the wrap: the seam delta is exactly 0 for every frame count.  The limb
     cadences use ``((i * K) // n) % 2`` with K odd and K <= n, which is 0 at
-    i = 0 and K-1 (even) at i = n-1, so the pose cadences close too.  The
-    floor is static and always lit -> blanks = 0 at 30/48/120.
+    i = 0 and K-1 (even) at i = n-1, so the pose cadences close too.  There
+    is no floor fill any more, but the skater and board are drawn in EVERY
+    frame -> blanks = 0 at 30/48/120.
     """
     n = int(n_frames)
     out = []
     for i in range(n):
         obst, body = _skt_layers(n, i)
         f = np.zeros((_SKT_ROWS, _SKT_COLS), dtype=bool)
-        f[_SKT_FLOOR, :] = True                 # one static floor row
+        # no floor fill: the bottom border is the ground, lit only by what
+        # stands on it (wheels, obstacle bases, dust)
         for r, c in obst:
             f[r, c] = True
         for r, c in body:
