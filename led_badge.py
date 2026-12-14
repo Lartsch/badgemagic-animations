@@ -2902,7 +2902,7 @@ def fx_sparkle(n_frames, text=None, **_):
     stars = [
         (rng.randint(0, W_PHYS - 1), rng.randint(0, H - 1), rng.random(),
          rng.choice([2, 3, 4]), rng.random() < BIG_P)
-        for _ in range(36)
+        for _ in range(30)                  # slightly calmer overall (review)
     ]
     frames = []
     for f in range(n_frames):
@@ -2926,7 +2926,7 @@ def fx_sparkle(n_frames, text=None, **_):
         # every glowing cell refuses to overwrite the lit banner cells
         for sx, sy, p0, cycles, big in stars:
             phase = (u * cycles + p0) % 1.0
-            if phase >= 0.32:
+            if phase >= 0.30:               # ...at a slightly lower duty
                 continue
             if not grid[sy, sx]:        # every star is at most a 1px twinkle
                 grid[sy, sx] = True
