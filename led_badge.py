@@ -2979,7 +2979,10 @@ def fx_glitch(n_frames, text=None, **_):
 def fx_peekaboo(n_frames, **_):
     """[GAG] Cute robot peek-a-boo: pops in from four edges and says "hi".
 
-    A 6x4 outline head (two eye dots, an open mouth and an antenna) slides out
+    An 8x6 outline head (two eye dots, a speaker mouth, an antenna - drawn
+    upside down with the antenna dangling BELOW him when he hangs off the
+    CEILING, plus two 2px gripping hands on the floor/ceiling edge lines)
+    slides out
     from behind an edge, bobs once while its "hi" blinks in beside it, then
     slides back — and reappears from the NEXT side: left, top, right, bottom,
     touring all four sides/corners of the panel.
@@ -3003,10 +3006,10 @@ def fx_peekaboo(n_frames, **_):
     #  its side wall (6 wide welded eyes to the walls and read as a slab), and
     #  every "hi" sits exactly 2 columns from the face - one constant gap.
     PEEKS = (
-        ("left",   2,  0, 0, -1, 8,  2, 10),
-        ("top",    0, 29, -1, 0, 4,  1, 16),
-        ("right",  6, 36, 0, +1, 8,  4, 23),
-        ("bottom", 7,  4, +1, 0, 4,  1, 14),
+        ("left",   3,  0, 0, -1, 8,  2, 10),
+        ("top",    0, 29, -1, 0, 8,  1, 16),
+        ("right",  4, 36, 0, +1, 8,  4, 23),
+        ("bottom", 5,  4, +1, 0, 6,  1, 14),
     )
     # Cadences in cycles/loop: integers keep every blink seam-exact, and they
     # scale with n_frames so the LED chatter keeps REAL-time speed (flash every
@@ -3069,29 +3072,46 @@ def fx_peekaboo(n_frames, **_):
         c0 = fc0 + (dmax - d) * dc
 
         cells = set()
-        # 8x4 outline head: top/bottom bars + two side columns
+        # 8x6 outline head (2px taller than the first pass): top and bottom
+        # bars + two side columns. The CEILING peek draws the robot FLIPPED -
+        # mirrored bars are identical, but the face rows swap (mouth above the
+        # eyes = upside down) and the antenna hangs BELOW the head, dangling
+        # into the room: the physical read of hanging off a ceiling.
+        eye_r, mou_r = 2, 3
+        if _edge == "top":
+            eye_r, mou_r = 3, 2
         for cc in range(8):
             cells.add((r0, c0 + cc))
-            cells.add((r0 + 3, c0 + cc))
-        for rr in (1, 2):
+            cells.add((r0 + 5, c0 + cc))
+        for rr in (1, 2, 3, 4):
             cells.add((r0 + rr, c0))
             cells.add((r0 + rr, c0 + 7))
-        # face: two eye dots blinking on their own cadence; a speaker mouth
-        # that chatters with the antenna LED the whole loop (the robot chats
-        # to itself between peeks - and it guarantees no frame ever goes
-        # completely still, which a very long --frames would otherwise thaw)
+        # face: eye dots blink on their own cadence; the speaker mouth chatters
+        # every other frame so no frame of a slow --frames ever goes fully still
         flash = int(u * FLASH_C) % 2 == 0
         blink = int(u * EYE_C) % 4 == 3
         cut = q < IN_END or q >= HOLD_END   # head is clipped: keep the face
         wink = blink and not cut            # eyes dark ONLY mid-hold...
         if not wink:
-            cells |= {(r0 + 1, c0 + 2), (r0 + 1, c0 + 5)}   # ...and with mouth
-        if flash or wink:                           # speaker mouth (never a
-            cells |= {(r0 + 2, c0 + 3), (r0 + 2, c0 + 4)}   # blank slab face)
-        # antenna stud + tip: STEADY (user review: no flicker up there), clipped
-        # by the panel edge like everything else
-        cells.add((r0 - 1, c0 + 3))
-        cells.add((r0 - 2, c0 + 3))
+            cells |= {(r0 + eye_r, c0 + 2), (r0 + eye_r, c0 + 5)}
+        if flash or wink:               # ...and the mouth covers a wink frame
+            cells |= {(r0 + mou_r, c0 + 3), (r0 + mou_r, c0 + 4)}
+        # antenna stud + tip: STEADY (user review: never flicker up there);
+        # above the head for side/floor peeks, BELOW it when flipped on the
+        # ceiling - clipped by the panel edge like everything else
+        if _edge == "top":
+            cells.add((r0 + 6, c0 + 3))
+            cells.add((r0 + 7, c0 + 3))
+        else:
+            cells.add((r0 - 1, c0 + 3))
+            cells.add((r0 - 2, c0 + 3))
+        # floor/ceiling peeks: two little 2px gripping hands appear on the edge
+        # line beside him (one column of air between hand and head) while he is
+        # actually out long enough to hang on - bob included, no flicker
+        if d >= dmax - 1 and _edge in ("top", "bottom"):
+            edge_row = 0 if _edge == "top" else H - 1
+            for gx in (c0 - 3, c0 - 2, c0 + 9, c0 + 10):
+                cells.add((edge_row, gx))
 
         # "hi" blinks in for most of the hold, winking off before it leaves
         hi_on = False
