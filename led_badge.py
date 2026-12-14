@@ -5113,39 +5113,40 @@ _SKT_DECK_SLIVER = ".....###....."          # edge-on: a 3 px sliver
 # disconnected blobs floating at the top of the panel).  Every sprite below
 # is ONE connected component from its helmet down to its feet, and uses
 # every row it is given: no empty top row, no stray pixel, no hole.
-# SIMPLIFIED, chunky figure using the extra row (review: the old skater was
-# still no good -- three heavy masses, no tick marks): helmet + face, an
-# arms/chest/hips block, then thighs / shins / feet.  All connected.
-_SKT_HEAD = ("......##.....",                # helmet
-             ".....####....")                # head + face, leaning forward
+# NARROW person (review: too wide, not recognizable): the silhouette is a
+# 3 px column from face to hips -- the ONLY wide row is the arm span -- with
+# two 2 px shoes instead of a wide slab.  Width profile 2/3/7/3/3/4/2/4.
+# All one connected component; all 8 rows used.
+_SKT_HEAD = ("......##.....",                # helmet top
+             ".....###.....")                # face (3 px, looking forward)
 _SKT_TORSO_OUT = ("...#######...",           # arms flung wide, level
-                  "....######...",           # chest, one solid mass
-                  "....######...")           # hips
-_SKT_TORSO_BENT = ("....######...",          # shoulders high
-                   "...#######...",          # hands carried at mid height
-                   "....######...")          # hips
-_SKT_CROUCH_BODY = ("......##.....",         # helmet (fold: no long chest)
-                    ".....####....",         # head + face
-                    "..#########..",         # arms thrown wide
-                    "...#######...",         # bent torso block
-                    "....######...",         # hips
+                  ".....###.....",           # chest: narrow column
+                  ".....###.....")           # hips
+_SKT_TORSO_BENT = (".....###.....",          # shoulders
+                   "...#######...",          # arms carried at mid height
+                   ".....###.....")          # hips
+_SKT_CROUCH_BODY = ("......##.....",         # helmet
+                    ".....###.....",         # face
+                    "...#######...",         # arms wide for balance
+                    "....#####....",         # chest folding forward
+                    "....#####....",         # hips
                     "...##...##...",         # knees folded wide
-                    "...#.....#...",         # shins splayed
-                    "...#######...")         # feet across the deck
-_SKT_LEGS_A = ("....##.##....",              # thighs over the trucks
-               "....#...#....",              # shins
-               "...#######...")              # feet across the whole deck
-_SKT_LEGS_B = ("...##...##...",              # deeper, wider stance
-               "...#.....#...",              # shins splayed out
-               "...#######...")              # feet across the whole deck
-_SKT_AIR_UP = ("..#.......#..",              # hands thrown up high
-               "..#..###..#..",              # forearms + head below them
-               "..#########..",              # shoulders tie it together
+                    "....#...#....",         # shins
+                    "...##...##...")         # shoes on the deck
+_SKT_LEGS_A = ("....##.##....",              # thighs (4-5, 7-8)
+               ".....#.#.....",              # shins over the trucks
+               "....##.##....")              # two 2 px shoes
+_SKT_LEGS_B = ("....#####....",              # thighs together
+               "....#...#....",              # shins apart
+               "...##...##...")              # shoes across the deck edges
+_SKT_AIR_UP = ("...#.....#...",              # hands thrown up
+               "...#.###.#...",              # forearms + face
+               "...#######...",              # shoulders tie it together
                "....##.##....",              # thighs
                ".....#.#.....")              # shins over the deck
-_SKT_AIR_OUT = (".....####....",             # head
-                "..#########..",             # arms flung out for balance
-                "....######...",             # chest
+_SKT_AIR_OUT = (".....###.....",             # face
+                "...#######...",             # arms flung out
+                ".....###.....",             # chest: narrow
                 "....##.##....",             # thighs
                 ".....#.#.....")             # shins over the deck
 
