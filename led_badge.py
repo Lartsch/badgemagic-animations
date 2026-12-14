@@ -5617,26 +5617,30 @@ _TAN_STICK_TIP = _TAN_sprite((         # knocked over to the right, 5 x 7
     "...##",
 ))
 
-# Tank sprite: 17 wide x 7 tall (review: make it BIGGER) -- bottom row is
-# the track bar astride the floor row, an 11 px hull over three rows, a 5 px
-# turret with a 3 px cupola, and the gun reaching sprite col 16.
+# Tank sprite: 17 wide x 7 tall.  Rebuilt after review called the first
+# BIG version "pyramid-shaped": instead of a stack of centred rows that each
+# widened on the way down, the masses are now FLAT SIDED -- a 13 px rectangle
+# hull (four rows, constant width), a 6 px turret box with vertical sides on
+# top of it, the gun on the turret's upper row reaching sprite col 16, a 3 px
+# cupola, and the track bar on the hull width with two road-wheel notches
+# (it no longer overhangs the hull by 2-3 px per side).
 _TANK_LEVEL = _TAN_sprite((           # gun straight out to the right
     ".......###.......",
-    ".......##########",
-    "......#####......",
-    "....#########....",
-    "...###########...",
-    "...###########...",
-    ".####.#####.####.",
+    "......###########",
+    "......######.....",
+    "...#############.",
+    "...#############.",
+    "...#############.",
+    "...###.#####.###.",
 ))
 _TANK_ELEVATED = _TAN_sprite((        # gun stepped up-right, tip in row 0
     ".......###...####",
-    ".......#######...",
-    "......#####......",
-    "....#########....",
-    "...###########...",
-    "...###########...",
-    ".####.#####.####.",
+    "......#########..",
+    "......######.....",
+    "...#############.",
+    "...#############.",
+    "...#############.",
+    "...###.#####.###.",
 ))
 
 _TANK_BURST_LEN = 5                   # explosion phases, fully windowed
@@ -5695,7 +5699,7 @@ def fx_tank(n_frames, **_):
     * The walk pose switches on the SIGN of cos(2*pi*k*i/n) with
       k = max(1, min(6, n//6)) < n/4, so both seam frames carry the same
       pose -- the legs cannot flick across the loop point.
-    * Motion at n = 120: shells step <= 0.7 px/frame (18 cols over 30
+    * Motion at n = 120: shells step <= 0.7 px/frame (17 cols over 30
       frames), the man <= 0.11, the tank <= 0.05 -> nothing passes 1 px.
     """
     n = int(n_frames)
@@ -5714,8 +5718,8 @@ def fx_tank(n_frames, **_):
     # itself is a clean, fixed parabola.
     land_a = (30, 9)
     land_b = (_TAN_man_x(imp_b, n) + 2, 4)
-    muz_a = (_TAN_tank_x(fire_a, n) + 15, 3)   # barrel cell while recoiling
-    muz_b = (_TAN_tank_x(fire_b, n) + 15, 3)
+    muz_a = (_TAN_tank_x(fire_a, n) + 15, 4)   # barrel row (y0 + 1)
+    muz_b = (_TAN_tank_x(fire_b, n) + 15, 4)
 
     floor = np.zeros((_TAN_ROWS, _TAN_COLS), dtype=bool)
     floor[_TAN_ROWS - 1, :] = True             # STRICT: the ONLY fixed pixels
