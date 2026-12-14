@@ -5805,11 +5805,9 @@ def _MON_blit(dst, art, x, y):
 def _MON_fr(frac, n):
     return int(round(float(frac) * int(n)))
 
-# Floor: row 10 lit everywhere + a 1 px relief line on four irregular low
-# humps (never 3 lit rows in a column) so the horizon keeps some shape.
-_MON_HILLS = ((0, 3), (9, 13), (26, 30), (37, 43))
-_MON_GTOP = [9 if any(_lo <= _x <= _hi for _lo, _hi in _MON_HILLS) else 10
-             for _x in range(_MON_COLS)]
+# Floor: STRICTLY row 10, one filled row (the review dropped the patchy
+# 1-px relief line that made a second, uneven floor row -- no humps left).
+_MON_FLOOR = _MON_ROWS - 1
 
 # Three distinct static trees standing on the floor line, irregular gaps
 # (cols 0-5 .. 15-19 .. 39-43 => 9, 19), 8 / 5 / 6 px tall.
@@ -5899,7 +5897,7 @@ _MON_WOLF_POSES = (0.30, 0.45, 0.72)   # sit -> stand -> howl -> sit
 def fx_moon(n_frames, **_):
     """Moonrise over a footnote-thin night floor with three static trees.
 
-    Concept: a flat night floor (row 10 + 1 px of low dune relief) with three
+    Concept: a STRICT one-row night floor (row 10, nothing else) with three
     different trees standing on it at irregular gaps, under small twinkling
     stars.  A moon rises from behind the left treeline, arcs high across the
     sky and sets behind the right one; while it is up a wolf bottom-centre
@@ -5907,8 +5905,9 @@ def fx_moon(n_frames, **_):
 
     Loop math / seam argument
     -------------------------
-    * Floor, relief and trees are repainted from constants every frame:
-      identical pixels frame to frame, never flicker, blanks == 0.
+    * Floor and trees are repainted from constants every frame: row 10
+      solid in every frame, identical pixels frame to frame, never flicker,
+      blanks == 0.
     * Stars are pure cadences: on when ``(u * cycles + phase) % 1 < 0.5`` with
       integer cycles, so frame n-1 wraps into frame 0 like any other step.
     * The moon is windowed strictly inside (0, 1) (0.10 .. 0.90 of the loop)
@@ -5926,8 +5925,7 @@ def fx_moon(n_frames, **_):
     span = max(1, me - ms)
 
     ground = np.zeros((_MON_ROWS, _MON_COLS), dtype=bool)
-    for _x in range(_MON_COLS):
-        ground[_MON_GTOP[_x]:, _x] = True
+    ground[_MON_FLOOR, :] = True           # one filled row, nothing else
     greenery = np.zeros((_MON_ROWS, _MON_COLS), dtype=bool)
     for _art, _tx in _MON_TREES:
         _MON_blit(greenery, _art, _tx, _MON_ROWS - 1 - _art.shape[0])
@@ -6029,7 +6027,7 @@ EFFECTS = {
     "skate":       (fx_skate,       8, False, "Skate line: ollie and kickflip over the scrolling obstacles"),
     "cat-mouse":   (fx_cat_mouse,   8, False, "Cartoon gag: a cat bolts after a mouse and trots back to nap"),
     "tank":        (fx_tank,        8, False, "Tank hunts a man on a one-row floor: duck, hit, rise, two shells"),
-    "moon":        (fx_moon,        8, False, "Moonrise over the dunes; a wolf howls while the moon is high"),
+    "moon":        (fx_moon,        8, False, "Moonrise over a one-row floor; a wolf howls while the moon is high"),
     # Custom --text + Emoji Effects
     "sinescroll":   (fx_sinescroll,   8, True,  "Amiga sine-wave scrolling text + emoji banner"),
     "marquee":      (fx_marquee,      8, True,  "Smooth LED ticker with animated chase borders"),
