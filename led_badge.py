@@ -5567,47 +5567,20 @@ def _TAN_fr(frac, n):
     return int(round(float(frac) * int(n)))
 
 # =========================================================== 1: fx_tank ====
-# Static ground: row 10 (bottom row) is lit everywhere, plus a 1 px relief
-# line on four irregular hill spans - never more than two lit rows per column,
-# so rows 0..8 stay open sky for the shell arcs and the trees.
+# Strict single-row floor (review): row 10 alone, filled edge to edge and
+# painted first every frame -- no hill relief, no rocks, no second lit row
+# and no trees/foliage anywhere.  Anything else on screen is motion or a
+# closed window: the tank creeps forward, the hunted man drifts and runs,
+# the gun flashes and throws two parabola shells, one near miss (he ducks),
+# one hit (up five frames, then up and at it again).
 
-_TAN_HILLS = ((0, 5), (17, 20), (27, 31), (36, 38))
-_TAN_GTOP = [9 if any(_lo <= _x <= _hi for _lo, _hi in _TAN_HILLS) else 10
-             for _x in range(_TAN_COLS)]
+_TAN_X0 = 4                            # tank origin column (ships 0..TAN_A)
+_TAN_TANK_A = 2                        # tank creep, px over the loop
+_TAN_MAN_X0 = 35                       # man's home column (sprite 5 wide)
+_TAN_MAN_A = 4                         # his drift, px over the loop
 
-# Three static trees, irregular gaps (cols 0-5 .. 21-25 .. 33-36 => 15, 7),
-# three different canopy shapes, 8 / 5 / 6 px tall, feet on the bottom line.
-_TAN_TREE_ROUND = _TAN_sprite((       # big round canopy + real trunk, 6 wide
-    "..####",
-    ".#####",
-    "######",
-    "#####.",
-    "..###.",
-    "..#...",
-    "..#...",
-    "..#...",
-))
-_TAN_TREE_PINE = _TAN_sprite((         # stepped conifer, 5 wide
-    "..#..",
-    ".###.",
-    "#####",
-    ".###.",
-    "..#..",
-))
-_TAN_TREE_BUSH = _TAN_sprite((         # squat oval crown, 4 wide
-    ".##.",
-    "####",
-    "####",
-    ".##.",
-    ".#..",
-    ".#..",
-))
-
-_TAN_TREES = ((_TAN_TREE_ROUND, 0), (_TAN_TREE_PINE, 21), (_TAN_TREE_BUSH, 33))
-_TAN_TREE_Y = _TAN_ROWS - 1          # trunks end on row 9, floor is row 10
-
-_TAN_STICK_X = 39                    # stickman target, cols 39..43 (right)
-_TAN_STICK = _TAN_sprite((            # upright stickman, 5 wide x 7 tall
+_TAN_STICK_X = _TAN_MAN_X0             # (kept name for the doc/archaeology)
+_TAN_STICK = _TAN_sprite((             # upright stride, 5 wide x 7 tall
     ".###.",
     ".###.",
     "..#..",
@@ -5616,7 +5589,25 @@ _TAN_STICK = _TAN_sprite((            # upright stickman, 5 wide x 7 tall
     ".#.#.",
     ".#.#.",
 ))
-_TAN_STICK_TIP = _TAN_sprite((        # knocked over to the right, 5 x 7
+_TAN_STICK_WALK = _TAN_sprite((        # mid-stride: legs thrown wide
+    ".###.",
+    ".###.",
+    "..#..",
+    "#####",
+    "..#..",
+    "#...#",
+    "#...#",
+))
+_TAN_STICK_DUCK = _TAN_sprite((        # flattened at the near miss
+    ".....",
+    ".....",
+    ".###.",
+    ".###.",
+    "#####",
+    "#...#",
+    ".#.#.",
+))
+_TAN_STICK_TIP = _TAN_sprite((         # knocked over to the right, 5 x 7
     ".....",
     ".....",
     "#....",
@@ -5626,10 +5617,9 @@ _TAN_STICK_TIP = _TAN_sprite((        # knocked over to the right, 5 x 7
     "...##",
 ))
 
-# Tank sprite: 14 wide x 5 tall, bottom row = tracks, drawn so its top row is
-# the muzzle line (frame row 5).  Hull is 8 px over rows 7-8, a 3 px turret
-# rises on rows 5-6 (cap above the gun line), the gun runs to sprite col 13
-# (4 px past the hull) and the 10 px track bar carries two road-wheel notches.
+# Tank sprite: 14 wide x 5 tall, bottom row = tracks (drawn astride the floor
+# row).  Hull is 8 px over rows 7-8, a 3 px turret rises on rows 5-6, the gun
+# runs to sprite col 13, and the track bar carries two road-wheel notches.
 _TANK_LEVEL = _TAN_sprite((           # gun straight out to the right
     "....###.......",
     "....##########",
@@ -5655,31 +5645,52 @@ _TANK_BURST = (
 )
 _TANK_ARC = 4                         # parabola apex height above the chord
 
-_TAN_X0 = 4                           # tank sprite origin (left of centre)
-_TAN_MUZ = (_TAN_X0 + 13, 5)          # elevated muzzle: (col, row)
+
+def _TAN_man_x(i, n):
+    """Man's column: ONE cosine excursion 0.._TAN_MAN_A (exact at the seam).
+
+    Identical at i = 0 and i = n, zero velocity at both ends -> he creeps
+    away through the loop and eases back without a visible pop."""
+    return _TAN_MAN_X0 + int(round(_TAN_MAN_A * 0.5 *
+                                   (1.0 - math.cos(2.0 * math.pi * i / float(n)))))
+
+
+def _TAN_tank_x(i, n):
+    """Tank's column: same cosine, half the reach -- closes, then eases."""
+    return _TAN_X0 + int(round(_TAN_TANK_A * 0.5 *
+                               (1.0 - math.cos(2.0 * math.pi * i / float(n)))))
+
 
 def fx_tank(n_frames, **_):
-    """Artillery on a low-rise range line, with trees and a stickman target.
+    """Tank versus man on a strictly one-row floor: hunt, duck, hit, rise.
 
-    Concept: a nearly flat range floor (row 10 + 1 px of hill relief) with
-    trees standing on it at irregular gaps.  The tank sits left-of-centre on
-    its tracks, its turret elevates twice per loop, the gun recoils for two
-    frames and a shell flies a real parabola to the right; shot A bursts on
-    the middle hill, shot B bursts in the stickman's head and knocks it over.
+    Concept
+    -------
+    The floor is EXACTLY one filled row (row 10): the review banned the hill
+    relief, the rocks and every tree/foliage pixel, so nothing is fixed on
+    screen but that line.  The tank creeps 2 px towards its quarry; its gun
+    elevates twice per loop and each shot is a frame of muzzle flash plus
+    three frames of drifting smoke.  Shot one bursts short, just in front of
+    the man -- he ducks at the near miss.  Shot two is aimed at the head
+    cell he occupies AT IMPACT time (he moves, so the shell leads him) and
+    lays him out for five frames before he pops back upright.  Between
+    events he drifts 4 px away and back on one cosine walk while his legs
+    alternate stride / mid-stride the whole loop.
 
     Loop math / seam argument
     -------------------------
-    * The ground, the hill profile and all three trees are painted from
-      constants every frame - byte-identical forever (no flicker), and they
-      guarantee blanks == 0.
-    * Nothing scrolls any more: the only translations are the two shells,
-      which at n = 120 step dx = 12/29 and 24/29 px horizontally and
-      <= 19/29 px vertically per frame (<= 1 px/frame in each axis, rounded).
-      Raise, fire, flight, burst and the tip-over are all inside
-      (0.045n, 0.770n + 5), which ends well before frame n-1 for n = 30/48/120.
-    * At u = 0 and u -> 1 the scene is identical: level turret, no shell,
-      no burst, stickman upright, same static scape -> d[n-1] = 0, so the
-      seam is <= 2 * med for every med (including med = 0).
+    * The floor is repainted unconditionally before anything else: row 10
+      solid in every frame (blanks == 0, never flickers).
+    * All windows close before the loop end for n = 30/48/120: the last
+      burst ends at 0.770n + 5, the duck at ~0.42n, smoke at 0.520n + 4.
+    * Man and tank positions are round(A/2 * (1 - cos(2*pi*i/n))): the same
+      at i = 0 and i = n (round ties to 0 displacement), with zero velocity
+      at both ends, so the seam steps them over without a jump.
+    * The walk pose switches on the SIGN of cos(2*pi*k*i/n) with
+      k = max(1, min(6, n//6)) < n/4, so both seam frames carry the same
+      pose -- the legs cannot flick across the loop point.
+    * Motion at n = 120: shells step <= 0.8 px/frame (22 cols over 30
+      frames), the man <= 0.11, the tank <= 0.05 -> nothing passes 1 px.
     """
     n = int(n_frames)
     frames = _TAN_frames(n)
@@ -5690,32 +5701,39 @@ def fx_tank(n_frames, **_):
     raise_b = _TAN_fr(0.465, n)
     fire_b = _TAN_fr(0.520, n)
     imp_b = _TAN_fr(0.770, n)
-    x0 = _TAN_X0
+    duck_len = max(4, n // 15)
 
-    # static scenery, built once and OR-ed into every frame
-    ground = np.zeros((_TAN_ROWS, _TAN_COLS), dtype=bool)
-    for _x in range(_TAN_COLS):
-        ground[_TAN_GTOP[_x]:, _x] = True
-    greenery = np.zeros((_TAN_ROWS, _TAN_COLS), dtype=bool)
-    for _art, _tx in _TAN_TREES:
-        _TAN_blit(greenery, _art, _tx, _TAN_TREE_Y - _art.shape[0])
+    # Shot A bursts short and in front of him.  Shot B is aimed at the head
+    # cell where he stands AT IMPACT -- frozen at launch time, so the shell
+    # itself is a clean, fixed parabola.
+    land_a = (30, 9)
+    land_b = (_TAN_man_x(imp_b, n) + 2, 4)
+    muz_a = (_TAN_tank_x(fire_a, n) + 12, 5)   # barrel cell while recoiling
+    muz_b = (_TAN_tank_x(fire_b, n) + 12, 5)
 
-    muz = _TAN_MUZ
-    land_a = (29, _TAN_GTOP[29] - 1)  # shot A: the middle hill crest
-    land_b = (41, 4)                  # shot B: the stickman's head
+    floor = np.zeros((_TAN_ROWS, _TAN_COLS), dtype=bool)
+    floor[_TAN_ROWS - 1, :] = True             # STRICT: the ONLY fixed pixels
 
+    leg_k = max(1, min(6, n // 6))
     for i in range(n):
         f = frames[i]
-        f |= ground                   # 1 px floor + hill relief, static
-        f |= greenery                 # three static trees, static
+        f |= floor
 
-        # stickman target: tips over inside the shot-B impact window,
-        # upright again (and for good) five frames later
-        hit = imp_b <= i < imp_b + _TANK_BURST_LEN
-        _TAN_blit(f, _TAN_STICK_TIP if hit else _TAN_STICK,
-                  _TAN_STICK_X, _TAN_ROWS - 1 - _TAN_STICK.shape[0])
+        tank_x = _TAN_tank_x(i, n)
+        man_x = _TAN_man_x(i, n)
 
-        # impacts: five windowed burst phases, gone long before the seam
+        # --- the hunted: runs, ducks at the near miss, tips at the hit -----
+        if imp_b <= i < imp_b + _TANK_BURST_LEN:
+            art = _TAN_STICK_TIP
+        elif imp_a <= i < imp_a + duck_len:
+            art = _TAN_STICK_DUCK
+        elif math.cos(2.0 * math.pi * leg_k * i / float(n)) > 0.0:
+            art = _TAN_STICK
+        else:
+            art = _TAN_STICK_WALK
+        _TAN_blit(f, art, man_x, _TAN_ROWS - 1 - art.shape[0])
+
+        # --- bursts (air only: anything they drop in row 10 is lit anyway)
         for _imp, (_bx, _by) in ((imp_a, land_a), (imp_b, land_b)):
             _e = i - _imp
             if 0 <= _e < _TANK_BURST_LEN:
@@ -5724,24 +5742,37 @@ def fx_tank(n_frames, **_):
                     if 0 <= _yy < _TAN_ROWS and 0 <= _xx < _TAN_COLS:
                         f[_yy, _xx] = True
 
-        # shells: one glowing pixel on a real parabola, over the open sky
-        for _fire, _imp, _land in ((fire_a, imp_a, land_a),
-                                   (fire_b, imp_b, land_b)):
+        # --- muzzle flash (one frame) and drifting smoke (three) -----------
+        for _fire, _muz in ((fire_a, muz_a), (fire_b, muz_b)):
+            if i == _fire:
+                for (_fx, _fy) in ((_muz[0] + 1, _muz[1]),
+                                   (_muz[0] + 2, _muz[1] - 1)):
+                    if 0 <= _fy < _TAN_ROWS and 0 <= _fx < _TAN_COLS:
+                        f[_fy, _fx] = True
+            _k = i - _fire
+            if 1 <= _k <= 3:
+                _sx, _sy = _muz[0] + _k, _muz[1] - 2 - _k
+                if 0 <= _sy < _TAN_ROWS and 0 <= _sx < _TAN_COLS:
+                    f[_sy, _sx] = True
+
+        # --- shells: one glowing pixel on a real parabola -----------------
+        for _fire, _imp, _land, _muz in ((fire_a, imp_a, land_a, muz_a),
+                                         (fire_b, imp_b, land_b, muz_b)):
             if _fire <= i < _imp:
                 _span = max(2, _imp - _fire)
                 _t = (i - _fire) / float(_span - 1)
-                _xs = muz[0] + (_land[0] - muz[0]) * _t
-                _ys = (muz[1] + (_land[1] - muz[1]) * _t
+                _xs = _muz[0] + (_land[0] - _muz[0]) * _t
+                _ys = (_muz[1] + (_land[1] - _muz[1]) * _t
                        - 4 * _TANK_ARC * _t * (1.0 - _t))
                 _yy, _xx = int(round(_ys)), int(round(_xs))
                 if 0 <= _yy < _TAN_ROWS and 0 <= _xx < _TAN_COLS:
                     f[_yy, _xx] = True
 
-        # hull: turret up between raise and shot, 2-frame recoil jitter
+        # --- hull: elevated while aiming, two-frame recoil ----------------
         _elevated = raise_a <= i <= fire_a or raise_b <= i <= fire_b
         _recoil = (0 <= i - fire_a < 2) or (0 <= i - fire_b < 2)
         _art = _TANK_ELEVATED if _elevated else _TANK_LEVEL
-        _TAN_blit(f, _art, x0 - (1 if _recoil else 0),
+        _TAN_blit(f, _art, tank_x - (1 if _recoil else 0),
                   _TAN_ROWS - 1 - _art.shape[0])
     return frames
 
@@ -5997,7 +6028,7 @@ EFFECTS = {
     "pinball":     (fx_pinball,     8, False, "Mini pinball: ball banks off bumpers, flippers guard the drain"),
     "skate":       (fx_skate,       8, False, "Skate line: ollie and kickflip over the scrolling obstacles"),
     "cat-mouse":   (fx_cat_mouse,   8, False, "Cartoon gag: a cat bolts after a mouse and trots back to nap"),
-    "tank":        (fx_tank,        8, False, "Artillery on scrolling dunes: two parabola shells, two bursts"),
+    "tank":        (fx_tank,        8, False, "Tank hunts a man on a one-row floor: duck, hit, rise, two shells"),
     "moon":        (fx_moon,        8, False, "Moonrise over the dunes; a wolf howls while the moon is high"),
     # Custom --text + Emoji Effects
     "sinescroll":   (fx_sinescroll,   8, True,  "Amiga sine-wave scrolling text + emoji banner"),
