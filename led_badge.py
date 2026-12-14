@@ -5047,6 +5047,27 @@ _SKT_RAIL_X = 31
 _SKT_OBSTACLES = ((_SKT_BOX_X, "box"), (_SKT_LEDGE_X, "ledge"),
                   (_SKT_RAIL_X, "rail"))
 _SKT_WIDTH = {"box": 3, "ledge": 5, "rail": 7}
+_SKT_CENTER = 21                 # camera-fixed board column (for dx)
+
+def _skt_dx(col):
+    """Signed leading-edge offset from the board column, in [-22, 21]."""
+    return ((col - _SKT_CENTER) + 22) % _SKT_COLS - 22
+
+# ---- jump only -----------------------------------------------------------
+# The review wants the figure+board to JUMP the obstacles like it used to,
+# but with NO roll/kneel poses: the deck steps up one row (1 px, at most
+# once per dx step), holds fully clear above the obstacle, steps back down.
+# dx walks through every integer at n = 120 -> one row per frame at most.
+def _skt_board_row(dx, kind):
+    """Deck row while hopping this obstacle (9 == plain rolling)."""
+    w = _SKT_WIDTH[kind]
+    if kind == "ledge":                    # only row 10 blocks the wheels
+        return _SKT_DECK - 1 if -w <= dx <= 1 else _SKT_DECK
+    if dx > 2 or dx < -w - 1:              # nothing under deck or wheels
+        return _SKT_DECK
+    if dx == 2 or dx == -w - 1:            # one step up / one step down
+        return _SKT_DECK - 1
+    return _SKT_DECK - 2                   # hold: fully clear above it
 def _skt_obstacle_cells(col, kind):
     """Cells of one obstacle whose leading edge sits at panel column ``col``.
 
@@ -5064,24 +5085,25 @@ def _skt_obstacle_cells(col, kind):
     return [(10, (col + k) % _SKT_COLS) for k in range(w)]  # low ledge
 
 # ---- sprite art (local col j -> abs col 15 + j; j 6 is the board centre) --
-# One static stick figure: 8 rows anchored at `board_row - 8`, so it fills
-# rows 1..8 with the deck on 9 and both wheels on the border row 10.
+# One rigid jumping stack: the 7 row stick figure anchors at
+# `board_row - 7`; rows 2..8 + deck 9 + wheels 10 while rolling, rows 0..6
+# + deck 7 + wheels 8 at the hop peak -- never clipped, never posed.
 _SKT_DECK_FULL = "....#####...."            # abs 19..23
 # The figure (review: the skater read badly and the air pose had THREE
 # disconnected blobs floating at the top of the panel).  Every sprite below
 # is ONE connected component from its helmet down to its feet, and uses
 # every row it is given: no empty top row, no stray pixel, no hole.
-# DEFAULT stick figure, static (review: just do a stick figure, no
-# animations of tricks).  Head, straight arm bar, spine, splayed legs --
-# one shape, painted identically frame after frame.
+# DEFAULT stick figure with TWO actual legs (review: it didn't have 2), and
+# the rigid figure+board JUMPS the obstacles as before -- but the SHAPE
+# never changes: no roll, no kneel, no pose swaps.  7 rows so the rigid
+# stack (7 figure + deck + wheels) still fits the panel at the hop peak.
 _SKT_STICK = (".....###.....",              # head, top
               ".....###.....",              # head, bottom
-              "...#######...",              # straight arms
-              "......#......",              # spine
-              "......#......",              # spine
-              "......#......",              # hips
-              ".....###.....",              # hips into legs
-              "....##.##....")              # feet on the deck
+              "...#######...",              # straight arms (both)
+              "......#......",              # spine, 1 px
+              ".....###.....",              # hips (leg junction)
+              "....##.##....",              # TWO legs, gap in the middle
+              "...##...##...")              # feet, angled outward
 
 def _skt_cells(art):
     """[(row, abs col)] for an ASCII sprite."""
@@ -5091,60 +5113,59 @@ def _skt_cells(art):
 def _skt_layers(n, i):
     """Return (obstacle cells, skater+board cells) for frame i.
 
-    Overlaps are ALLOWED now: with no tricks the board is painted straight
-    over whatever scrolls past -- the skater is drawn last, so it sits on
-    top of the obstacle pixels.
+    The skater is ONE rigid stack (stick figure + deck + wheels) that
+    JUMPS with the deck; the obstacles scroll underneath.  Obstacles are
+    painted first, so the body is what shows where cells coincide.
     """
     # The world covers 44 px over frames 0..n-1 (divider n-1), so frame n-1
     # sits exactly one full world period past frame 0: the wrap is pixel-free
     # and the seam delta is exactly 0 at every frame count.
     s0 = (i * _SKT_SCROLL) // max(1, n - 1)
-    obst = []
+    obst, board = [], _SKT_DECK
     for wx, kind in _SKT_OBSTACLES:
-        obst += _skt_obstacle_cells((wx - s0) % _SKT_WORLD, kind)
+        col = (wx - s0) % _SKT_WORLD
+        obst += _skt_obstacle_cells(col, kind)
+        board = min(board, _skt_board_row(_skt_dx(col), kind))
 
-    body = [(_SKT_DECK, _SKT_X0 + j)                 # deck on row 9
+    body = [(board, _SKT_X0 + j)                     # deck rides the hop
             for j, ch in enumerate(_SKT_DECK_FULL) if ch == "#"]
-    for wc in (5, 7):                                # wheels on the border
-        body.append((_SKT_DECK + 1, _SKT_X0 + wc))
-    body += [(_SKT_DECK - 8 + r, c) for r, c in _skt_cells(_SKT_STICK)]
+    for wc in (5, 7):                                # wheels under the deck
+        body.append((board + 1, _SKT_X0 + wc))
+    body += [(board - 7 + r, c) for r, c in _skt_cells(_SKT_STICK)]
     return obst, body
 
 def fx_skate(n_frames, **_):
-    """Skate roll-by: a plain stick figure riding a board past the scenery.
+    """Skate roll-by: a stick figure that jumps the obstacles.
 
     Concept
     -------
-    DEFAULT stick figure, NO tricks at all (review: just do a stick figure,
-    no animations of tricks): an eight row stick man -- head, straight arm
-    bar, spine, splayed feet -- standing on a deck that NEVER changes pose.
-    The panel's bottom border IS the ground (row 10 lights only where
-    something stands on it).  The only motion in the effect is the world:
-    three obstacles on the lowest row(s) scroll past under the camera on
-    the integer accumulator ``s0 = (i * 44) // (n - 1)`` in one 44 px world
-    cycle:
+    DEFAULT stick figure, NO pose animation at all (review: JUMP as before,
+    just no roll/kneel/etc): a 7 row stick man -- head, straight arm bar,
+    1 px spine, hips, TWO splayed legs -- glued to deck and wheels as ONE
+    rigid 9-row stack.  Only that stack moves: it steps 1 row up before
+    each obstacle, holds clear above it, steps back down.  The panel's
+    bottom border IS the ground.  Three obstacles slide past on the lowest
+    rows of one 44 px world cycle (``s0 = (i * 44) // (n - 1)``):
 
-        box   w=3, rows 9-10,           world x  4
-        ledge w=5, row  10,             world x 17
-        rail  w=7, bar on 9, posts 10,  world x 31
-
-    The board is simply painted over them where they coincide -- nothing to
-    avoid, nothing to choreograph.
+        box   w=3, rows 9-10,           world x  4  -> 2 row hop
+        ledge w=5, row  10,             world x 17  -> 1 row hop
+        rail  w=7, bar on 9, posts 10,  world x 31  -> 2 row hop
 
     Sprite
     ------
-    One shape, always: `_SKT_STICK`, 8 rows anchored at `board_row - 8`.
-    All the old machinery is deleted: no crouch or air poses, no trick
-    windows, no flip states, no dust, no pose cadences, no lean/head
-    shifts, no board-row choreography.
+    One shape, always: `_SKT_STICK`, 7 rows anchored at `board_row - 7`:
+    rows 2..8 while rolling, rows 0..6 at the peak -- never clipped.  No
+    crouch, no air pose, no flip states, no dust, no pose cadences: the
+    figure's cells are IDENTICAL frame to frame in stack-local coordinates.
 
     Loop math / seam
     ----------------
-    ``s0`` covers exactly one world period over frames 0..n-1 (the divider
-    is n-1), so frame n-1 paints the same world position as frame 0: the
-    seam delta is exactly 0 for every frame count.  The figure is constant,
-    contributing nothing to frame deltas.  There is no floor fill, but the
-    skater and board are drawn in EVERY frame -> blanks = 0 at 30/48/120.
+    ``s0`` covers exactly one world period over frames 0..n-1 (dividing by
+    n-1), so frame n-1 paints the same world position as frame 0 and every
+    dx window repeats at the wrap: seam delta 0 at every frame count.  dx
+    steps 1 column per frame at n = 120 and the deck changes 1 row per step
+    -> nothing above 1 px/frame.  Skater and board are drawn in EVERY frame
+    -> blanks = 0 at 30/48/120.
     """
     n = int(n_frames)
     out = []
@@ -5152,7 +5173,7 @@ def fx_skate(n_frames, **_):
         obst, body = _skt_layers(n, i)
         f = np.zeros((_SKT_ROWS, _SKT_COLS), dtype=bool)
         # no floor fill: the bottom border is the ground, lit only by what
-        # stands on it (wheels, obstacle bases); body is drawn over obst
+        # stands on it (wheels, obstacle bases); the rigid stack jumps over
         for r, c in obst:
             f[r, c] = True
         for r, c in body:
@@ -5894,7 +5915,7 @@ EFFECTS = {
     "ufo":         (fx_ufo,         8, False, "A saucer slides in, beams up a cow and exits stage right"),
     "jelly":       (fx_jelly,       8, False, "Jellyfish drifting on a current, wrapping both panel edges"),
     "pinball":     (fx_pinball,     8, False, "Mini pinball: ball banks off bumpers, flippers guard the drain"),
-    "skate":       (fx_skate,       8, False, "Skate roll-by: a static stick figure; obstacles scroll on the border"),
+    "skate":       (fx_skate,       8, False, "Skate: static stick figure + board jump the obstacles"),
     "cat-mouse":   (fx_cat_mouse,   8, False, "Cartoon gag: a cat bolts after a mouse and trots back to nap"),
     "tank":        (fx_tank,        8, False, "Tank hunts a man on a one-row floor: duck, hit, rise, two shells"),
     "moon":        (fx_moon,        8, False, "Moonrise over a one-row floor; a wolf howls while the moon is high"),
