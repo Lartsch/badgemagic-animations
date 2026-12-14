@@ -3150,6 +3150,58 @@ def fx_peekaboo(n_frames, **_):
     return frames
 
 
+
+def fx_live(n_frames, **_):
+    """[STATUS] REC state: the blinking recording dot on the LEFT, "LIVE" on
+    the right.
+
+    The classic camera indicator (a filled dot pulsing ON/OFF, ~1s per beat on
+    the device's 15fps) and a static banner - deliberately calm, nothing else
+    moves.
+
+    LENGTH/FREQUENCY ACCOUNTING: the blink is integer cycles per loop (seam-
+    exact by construction) at C = n/15, so one beat is 15 frames = 1.0 second
+    REAL time at any --frames (device renders every speed at <= 15fps: n=120
+    -> 8 beats per 8s, n=30 -> 2 beats per 2s). A phase search then picks the
+    blink offset whose two seam frames share one state, so the loop point
+    never lands on an on/off flip: seam delta = 0 even though the rest of the
+    loop is intentionally near-still (text is static by design).
+    """
+    banner = render_pixel_text("LIVE")
+    th, tw = banner.shape
+    total = 7 + 3 + tw                    # 7px dot + 3px gap + text
+    x0 = (W_PHYS - total) // 2
+    cx, cy = x0 + 3, H // 2               # dot centre
+    tx = x0 + 10                          # text starts after gap
+    ty = (H - th) // 2
+    dot = {(cy + dy, cx + dx)
+           for dy in range(-3, 4) for dx in range(-3, 4)
+           if dx * dx + dy * dy <= 10}    # ~7x7 filled disc
+    C = max(2, int(round(n_frames / 15.0)))   # one beat = 15 frames real-time
+
+    def rec_on(u, ph):
+        return ((u * C + ph) % 1.0) < 0.75     # 75% on, 25% off = 1Hz REC
+
+    u_end = 1.0 - 1.0 / max(2, n_frames)
+    ph = 0.0
+    for i in range(100):                 # phase such that both seam frames
+        cand = i / 100.0                 # share one blink state (seam delta 0)
+        if rec_on(0.0, cand) == rec_on(u_end, cand):
+            ph = cand
+            break
+
+    frames = []
+    for f in range(n_frames):
+        g = np.zeros((H, W_PHYS), dtype=bool)
+        g[ty:ty + th, tx:tx + tw] = banner
+        if rec_on(f / max(1, n_frames), ph):
+            for r, c in dot:
+                if 0 <= r < H and 0 <= c < W_PHYS:
+                    g[r, c] = True
+        frames.append(g)
+    return frames
+
+
 # ==============================================================================
 # PORTRAIT GENERATORS (badge held VERTICALLY: 11 wide x 44 tall canvas)
 # ==============================================================================
@@ -3461,6 +3513,7 @@ EFFECTS = {
     "sparkle":      (fx_sparkle,      8, True,  "Centered banner surrounded by twinkling stars"),
     "glitch":       (fx_glitch,       8, True,  "Cyberpunk static burst & scanline tear reveal"),
     "peekaboo":     (fx_peekaboo,     8, False, "Cute robot peeks in from all four edges and says hi"),
+    "live":         (fx_live,         8, False, "REC: blinking recording dot on the left, static LIVE banner"),
 }
 
 

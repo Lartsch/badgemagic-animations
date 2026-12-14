@@ -44,6 +44,11 @@
 	> reviewed and then DISCARDED by the user - the robot below replaced it,
 	> and all future visual reviews go to the user directly (no review agents).
 
+- [x] CREATE A "o LIVE" animation (DONE: `live`)
+	> Classic REC state: ~7px filled dot blinking left (integer cycles/loop =
+	> one 15-frame beat = real-time 1s at the device's 15fps, seam phase
+	> searched so both loop-point frames share a blink state = delta 0),
+	> static 5x7 "LIVE" banner right (cols 15-37), layout centered cols 5-37.
 - Make it SHIPPING FRIENDLY
 	- create readme
 	- redo the setup related stuff (venv, requirements txt, flasher and its requirements, ...)
