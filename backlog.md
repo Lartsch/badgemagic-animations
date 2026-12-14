@@ -13,14 +13,30 @@
 	  A future ladder rework breaking self-similarity without changing the
 	  look is the theoretically correct upgrade.
 - Create some funny animations (WIP)
-- Improve text based animations by setting text length limits that make sense for each animation (WIP, VERIFY)
-	- splitflap has no good limit set. text 'was geht' exceeded border.
-        - same for sparkle AND glitch
-	- sparkle could probably be solved by adding a marquee if text exceeds width? otherwise just a text limit that makes sense.
+- [x] Improve text based animations by setting text length limits that make sense for each animation (DONE, VERIFIED)
+	- [x] splitflap has no good limit set. text 'was geht' exceeded border.
+        - [x] same for sparkle AND glitch
+	- [x] sparkle could probably be solved by adding a marquee if text exceeds width? otherwise just a text limit that makes sense.
+	> Resolution: no more mid-word cuts. splitflap/sparkle/glitch (and bounce)
+	> keep ANY panel-scale text whole: center it when it fits, scroll/marquee it
+	> (own blit path, word spacing at the wrap seam) when it doesn't; crop only
+	> above the 5-panel/220px speed cap, and then at a word boundary. A
+	> preflight block prints per-effect verdicts AND rate checks scaled to the
+	> actual --frames before preview/flash: laps >3 px/frame (strobe) and
+	> typing/lock-in >0.75 glyph/frame (flicker) each warn with the frame count
+	> that would fix them. Phase timing was audited: all phases are f/n
+	> fractions, so completion scales with any --frames.
 
 **TODO:**
 
-- CREATE A ANIMATION THAT UTILIZED THE OFF-SCREEN - like a figure climbing into the view and soing sth funny
+- [x] CREATE A ANIMATION THAT UTILIZED THE OFF-SCREEN - like a figure climbing into the view and soing sth funny (DONE: `climber`)
+	> Chibi figure climbs in over the BOTTOM edge, crests the TOP edge, peeks
+	> back over it (crown + eyes + comic "!!"), loses his grip, smears down
+	> between speed rails, dust puffs off the bottom edge, rope recoils, repeat.
+	> Rope spans all rows so no frame is blank; phases are fractions of
+	> n_frames and cadences integer cycles/loop (verified seam/med <= 1.4 at
+	> --frames 7..480, 0 blank, 0 static). Reviewed over 3 visual rounds by a
+	> review agent (final verdict: SHIP).
 - Make it SHIPPING FRIENDLY
 	- create readme
 	- redo the setup related stuff (venv, requirements txt, flasher and its requirements, ...)

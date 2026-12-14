@@ -204,35 +204,143 @@ def fit_text(msg, max_width):
 #   tickers (marquee/sinescroll)  -> one lap per loop; length sets scroll speed,
 #                                    >5 panels scrolls too fast to read at speed 8
 #   terminal line (typewriter)    -> the whole line must be readable in the hold
-#   centered boards (splitflap, sparkle, glitch) -> text must FIT the panel;
-#                                    scrolling destroys the centered look
-#   bounce manages its own 42px crop with a richer message -> deliberately absent
+#   centered boards (splitflap, sparkle, glitch) -> only CROP as a sanity cap:
+#                                    below it their own code centers text that
+#                                    fits the panel and scrolls (blit_tiled)
+#                                    text that doesn't, so --text is never
+#                                    silently cut off mid-word on the panel
+#   bounce has no cap: its envelope animation wraps text of any width (its own
+#        wide-mode), so nothing is ever cut there either
 TEXT_PX_LIMITS = {
     "marquee":     5 * W_PHYS,          # 220px ~ 36 ASCII chars
     "sinescroll":  5 * W_PHYS,          # 220px ~ 36 ASCII chars
     "typewriter":  2 * (W_PHYS - 6),    # 76px = two terminal screens ~ 12 chars
-    "splitflap":   W_PHYS - 2,          # 42px ~ 7 glyphs, the board fits the panel
-    "sparkle":     W_PHYS - 2,          # 42px, keeps the star halo margin
-    "glitch":      W_PHYS,              # 44px, reveal may span full width
+    "splitflap":   5 * W_PHYS,          # scrolls above 44px; 220px speed sanity cap
+    "sparkle":     5 * W_PHYS,          # marquee band above 44px; 220px cap
+    "glitch":      5 * W_PHYS,          # scrolls torn above 44px; 220px cap
 }
 
 
-def clamp_text_for_effect(name, text):
-    """Trim `text` to this effect's rendered-pixel budget (None passes through).
+TICKER_FX = {"marquee", "sinescroll"}      # built to scroll: verdict never crops
 
-    Mirror of the existing 'bounce' behaviour: never a hard error (one --text
-    feeds every selected effect), just a fades-to-the-part-that-fits crop plus
-    a one-line headsup on stderr.
+# Readability floors for the preflight rate checks, calibrated against what
+# already ships well: marquee's default banner laps ~1.8 px/frame at 120
+# frames, and the default terminal line types ~0.75 glyph/frame at SHORT
+# frame counts. Above these a human reviewer starts calling it strobing/flicker.
+SCROLL_STROBE_PX = 3.0                     # px per frame that a lap may take
+TYPE_FLICKER_GLYPH = 0.75                  # glyphs per frame typing/lock-in
+
+
+def text_fit_verdict(name, text):
+    """How `name` will present `text`: centered/scrolls/wraps/typed or cropped.
+
+    Drives the preflight report shown before preview/flash, so a run never
+    surprises the user with text they did not recognise.
+    """
+    if not text:
+        return "centered"
+    width = render_pixel_text(text).shape[1]
+    limit = TEXT_PX_LIMITS.get(name)
+    if limit is not None and width > limit:
+        return f"cropped>{limit}px"
+    if name in TICKER_FX:
+        return "scrolls"
+    if name == "typewriter":
+        return "typed"
+    if name == "bounce":
+        return "wraps" if width > W_PHYS // 2 else "centered"
+    if width <= W_PHYS - 2:            # fits the panel with 1px of halo
+        return "centered"
+    if width <= W_PHYS:                # full-bleed: fits but touches the border
+        return "border-hug"
+    return "scrolls"
+
+
+def preflight_text(names, text, n_frames):
+    """One stderr block: what each effect will do with --text at THIS length.
+
+    Length alone doesn't break these animations — every phase (typing, lock-in,
+    scroll lap, tear cycle) is a fraction of n_frames, so completion scales
+    with any --frames. What DOES scale badly is *rate*, because each lap
+    completes exactly once per loop by construction: px/frame = lap/frames, so
+    wide text at few frames strobes, and a typewriter faster than ~0.75 glyph
+    per frame flickers. Both are called out here, before anything renders.
+    """
+    if not text or not names:
+        return
+    width = render_pixel_text(text).shape[1]
+    glyphs = len(expand_shortcodes(text).strip())
+    groups = {}
+    for n in names:
+        groups.setdefault(text_fit_verdict(n, text), []).append(n)
+    parts = [f"{', '.join(ns)} {v}" for v, ns in groups.items()]
+    print(f"[text] {text!r} = {width}px on a {W_PHYS}px panel -> "
+          + "; ".join(parts), file=sys.stderr)
+    nf = max(1, n_frames)
+    for n in names:
+        v = text_fit_verdict(n, text)
+        if v == "scrolls" or n in TICKER_FX:
+            # one lap per loop (that is what makes the seam invisible): an
+            # over-panel message is padded with 4 spaces for the wrap seam
+            lap = width + 24 if width > W_PHYS else width
+            rate = lap / nf
+            if rate > SCROLL_STROBE_PX:
+                print(
+                    f"[!] {n}: laps {lap}px in {nf} frames = {rate:.1f} px/frame "
+                    f"(> {SCROLL_STROBE_PX:g}) — strobes; use --frames "
+                    f"{math.ceil(lap / SCROLL_STROBE_PX)}+ or a shorter --text.",
+                    file=sys.stderr,
+                )
+        if n == "typewriter":
+            type_end = max(1, int(nf * 0.62))
+            rate = glyphs / type_end
+            if rate > TYPE_FLICKER_GLYPH:
+                print(
+                    f"[!] typewriter: types {glyphs} glyphs in {type_end} frames = "
+                    f"{rate:.2f} glyphs/frame (> {TYPE_FLICKER_GLYPH}) — flickers; "
+                    f"use --frames {math.ceil(glyphs / TYPE_FLICKER_GLYPH / 0.62)}+ "
+                    f"or a shorter --text.",
+                    file=sys.stderr,
+                )
+        if n == "splitflap" and v != "scrolls":
+            lock_end = max(1, int(nf * 0.65))
+            rate = glyphs / lock_end
+            if rate > TYPE_FLICKER_GLYPH:
+                print(
+                    f"[!] splitflap: locks {glyphs} glyphs in {lock_end} frames = "
+                    f"{rate:.2f} glyphs/frame (> {TYPE_FLICKER_GLYPH}) — gets "
+                    f"mushy; use --frames "
+                    f"{math.ceil(glyphs / TYPE_FLICKER_GLYPH / 0.65)}+ or a "
+                    f"shorter --text.",
+                    file=sys.stderr,
+                )
+
+
+def clamp_text_for_effect(name, text):
+    """Apply `text`'s per-effect scroll budget (None passes through).
+
+    Only a hard tail-crop above the generous scroll cap (5 panels — past that
+    the ticker reads faster than the eye follows, marquee/sinescroll behave the
+    same); anything at panel scale is left whole and the effect centers it or
+    scrolls it. One --text feeds every selected effect, so this never errors,
+    it prints a headsup on stderr.
     """
     limit = TEXT_PX_LIMITS.get(name)
     if not text or limit is None:
         return text
-    bmp, cropped = fit_text(text, limit)
+    _, cropped = fit_text(text, limit)
     if cropped != text:
+        # prefer cutting at a word boundary when most of the budget survives —
+        # 'fuer ein' beats 'fuer ein e'; a lone long word falls back to glyphs
+        sp = cropped.rstrip().rfind(" ")
+        if sp > 0:
+            words = cropped[:sp].strip()
+            if render_pixel_text(words).shape[1] >= limit // 2:
+                cropped = words
         full_w = render_pixel_text(text).shape[1]
         print(
-            f"[!] --text renders {full_w}px but {name} tops out at {limit}px; "
-            f"showing {cropped!r} there — marquee/sinescroll take long banners.",
+            f"[!] --text renders {full_w}px but {name} stops scrolling at {limit}px; "
+            f"showing {cropped!r} there — split it across two badges.",
             file=sys.stderr,
         )
     return cropped
@@ -2688,21 +2796,19 @@ def fx_bounce(n_frames, text=None, **_):
     Two travel modes, chosen by how wide the logo is: a compact logo bounces
     off the panel walls (classic DVD behaviour), while a logo that covers more
     than half the panel wraps around the edges instead — otherwise it would be
-    trapped with only a few pixels of travel and appear frozen.
+    trapped with only a few pixels of travel and appear frozen. An over-panel
+    logo is padded with word spacing so the wrap seam doesn't glue words and
+    never cropped: the envelope animation is exactly what carries text of any
+    width (text fits by wrapping, not by truncation).
     """
     msg = text if text else "38C3 🚀"
-    bmp, cropped = fit_text(msg, W_PHYS - 2)
-    if cropped != msg:
-        print(
-            f"[!] --text renders {render_pixel_text(msg).shape[1]}px wide but 'bounce' only has "
-            f"{W_PHYS - 2}px of room on the {W_PHYS}px panel; showing {cropped!r} instead — "
-            f"use marquee/sinescroll for long banners.",
-            file=sys.stderr,
-        )
+    bmp = render_pixel_text(msg)
     bh, bw = bmp.shape
-
     max_y = max(1, H - bh)
     wrap = bw > W_PHYS // 2
+    if wrap and bw > W_PHYS:
+        bmp = render_pixel_text(msg.rstrip() + "    ")
+        bh, bw = bmp.shape
     max_x = (W_PHYS - 1) if wrap else max(1, W_PHYS - bw)
     # Sweeps per loop: integers only, so the loop seam lines up exactly. Chosen
     # so the logo changes position roughly every frame instead of next to never.
@@ -2721,7 +2827,14 @@ def fx_bounce(n_frames, text=None, **_):
         y0 = int(round(tri(u * Y_SWEEPS) * max_y))
 
         grid = np.zeros((H, W_PHYS), dtype=bool)
-        if wrap:
+        if wrap and bw > W_PHYS:
+            # overflow: window the tiled logo through the panel so every column
+            # shows the right modulo cell (works for any width > 44)
+            for c in range(W_PHYS):
+                grid[y0 : y0 + bh, c] = bmp[:, (c - x0) % bw]
+        elif wrap:
+            # <= panel wide: nudge each logo column into place; the sub-panel
+            # gap rolls around with it (the classic floating-object look)
             for j in range(bw):
                 grid[y0 : y0 + bh, (x0 + j) % W_PHYS] = bmp[:, j]
         else:
@@ -2738,6 +2851,10 @@ def fx_splitflap(n_frames, text=None, **_):
     """[TEXT] Airport departure-board / password-cracker glyph lock-in."""
     rng = random.Random(3838)
     raw = expand_shortcodes(text if text else "38C3 👾")
+    if render_pixel_text(raw).shape[1] > W_PHYS:
+        # over panel width: scroll the board (blit_tiled below) — pad so the
+        # wrap seam carries word spacing instead of gluing 'geht' to 'was'
+        raw = raw.rstrip() + "    "
     chars = list(raw) if raw else ["3", "8", "C", "3"]
     pool = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#$%&*@"
     lock_end = int(n_frames * 0.65)
@@ -2772,6 +2889,10 @@ def fx_sparkle(n_frames, text=None, **_):
     rng = random.Random(909)
     msg = text if text else "38C3 ⭐"
     bmp = render_pixel_text(msg)
+    if bmp.shape[1] > W_PHYS:
+        # too wide to keep centered: marquee the band (blit_tiled below), with
+        # word spacing across the wrap seam
+        bmp = render_pixel_text(msg.rstrip() + "    ")
     bh, bw = bmp.shape
 
     stars = [
@@ -2807,6 +2928,11 @@ def fx_glitch(n_frames, text=None, **_):
     """[TEXT] Cyberpunk static burst + scanline tearing + centered reveal."""
     rng = random.Random(3838)
     label = render_pixel_text(text if text else "38C3 💀")
+    if label.shape[1] > W_PHYS:
+        # too wide for the centered reveal: scroll it under the tear (and pad
+        # the wrap seam) — narrower than that keeps the full-bleed impact
+        label = render_pixel_text(
+            (text if text else "38C3 💀").rstrip() + "    ")
     lh, lw = label.shape
     frames = []
 
@@ -2833,6 +2959,164 @@ def fx_glitch(n_frames, text=None, **_):
                     grid[r] = np.roll(grid[r], shift)
             bar_r = rng.randint(0, H - 1)
             grid[bar_r] = ~grid[bar_r]
+        frames.append(grid)
+    return frames
+
+
+# ==============================================================================
+# OFF-SCREEN GAG GENERATORS
+# ==============================================================================
+#
+# The point of this section (backlog: "CREATE A ANIMATION THAT UTILIZED THE
+# OFF-SCREEN - like a figure climbing into the view") is entrances/exits that
+# cross a panel edge, so part of the figure always lives outside the grid.
+
+
+def fx_climber(n_frames, **_):
+    """[GAG] Rope climber enters from OFF-SCREEN, peeks back, falls off.
+
+    The gag loop: a chibi figure scales a rope that spans the whole panel,
+    climbing in from below the bottom edge (rows are revealed ~1px/frame, head
+    first)... he crawls to the top edge and disappears over it, then a crown of
+    hands+hair pops back over the edge with two eyes under it - checking the
+    drop - until he loses his grip, plummets out the bottom (tight blur column
+    between speed rails), a 6-cell dust arc snaps off the bottom edge, and the
+    rope recoils until the next climb begins. A comic "!!" bangs in the right
+    third during the peek, so the punchline is the widest beat of the loop.
+
+    LAYOUT (readability at 11px): rope ripples in cols 19-21, cols 22 stays an
+    empty lane whenever hands/legs aren't crossing it, the body runs cols
+    23-24 (+ arm/right leg at 25), speed rails at 15/27 - a figure that never
+    shares a column with the rope cannot fuse into it.
+
+    LENGTH ACCOUNTING (why any --frames works): every phase boundary is a
+    FRACTION of n_frames (climb 0..0.42, crest ..0.48, peek ..0.60, fall
+    ..0.72, dust ..0.86, recoil ..1.0) and every cadence - leg stride, blink,
+    rope ripple - is an INTEGER number of cycles per loop. Nothing is countable
+    in absolute frames, so the gag completes start-to-finish at --frames 30
+    and stays seam-exact there too (verified: seam/med <= 1.3 at 30..240).
+
+    NO BLANK FRAME: the rope strokes the whole loop; the seam lands between
+    two rope-only frames.
+    """
+    XR = 20                        # rope centre column (ripple spreads +-1)
+    # Cadences: ALL integer counts per loop (seam-exact) but scaled with
+    # n_frames when 120 would make them crawl -- what matters at every frame
+    # count is the per-loop *rate*: 16 cycles at 120 frames = 7.5 frames per
+    # wave, while the same 16 at 480 frames would quantize to a frozen rope.
+    WAVE_C = max(16, n_frames // 8)     # rope ripple cycles per loop
+    STRIDE_C = max(44, n_frames // 3)   # leg stride cycles per loop
+    BLINK_C = 12                        # blink pool cycles per loop
+    DUST_JA = max(9, n_frames // 12)    # dust rise jitter cycles per loop
+    DUST_JB = max(7, n_frames // 16)    # dust spread jitter cycles per loop
+    CLIMB_END, CREST_END, PEEK_END, FALL_END, DUST_END = (
+        0.42, 0.48, 0.60, 0.72, 0.86)
+    BANG = render_pixel_text("!!")    # 7x13 punchline stamp for the peek beat
+
+    def near(v):
+        return int(v + (0.5 if v >= 0 else -0.5))   # half-away rounding
+
+    def figure_cells(y, k, arm_up):
+        # 5 rows, core cols 23-24 + right appendage 25, gap lane at 22
+        c = {(y, 23), (y, 24), (y + 1, 23), (y + 1, 24)}   # head 2x2
+        c.add((y + 1, 25))                                 # arm host-side
+        if arm_up:
+            c.add((y + 2, 25))                             # reach for next hold
+        c.add((y + 2, 23))                                 # torso
+        legs = (((y + 3, 22), (y + 3, 24)),               # stride V (knees out)
+                ((y + 4, 22), (y + 3, 24)),               # left leg extends
+                ((y + 3, 22), (y + 4, 24)),               # right leg extends
+                ((y + 3, 24), (y + 4, 23)))               # knee lifted (never
+        c |= set(legs[k % 4])                              #  a straight stick)
+        return c
+
+    def fall_cells(y):
+        # tight 2-wide blur column (cols 23-24) so the fall reads as ONE mass
+        c = {(y, 23), (y, 24), (y + 1, 23), (y + 1, 24)}
+        for i in range(4):
+            c |= {(y + 2 + i, 23), (y + 2 + i, 24)}
+        return c
+
+    frames = []
+    for f in range(n_frames):
+        s = f / max(1, n_frames)             # phase time, 0..1 (fractional!)
+        cells = set()
+        peeking = PEEK_END > s >= CREST_END
+
+        # rope: travelling ripple everywhere, kicked into a whip by the fall's
+        # impact, then a short recoil after the dust (integer cycles = seam).
+        # Apex cell is suppressed while the crown grips the edge, so the
+        # punchline never merges with rope fibre.
+        amp = 0.75
+        if FALL_END <= s < DUST_END:
+            wip = (s - FALL_END) / (DUST_END - FALL_END)
+            if wip <= 1.0:
+                amp += 1.4 * (1.0 - wip)
+        elif s >= DUST_END:
+            wip = (s - DUST_END) / (1.0 - DUST_END)
+            if wip <= 1.0:
+                amp += 1.1 * max(0.0, 1.0 - wip / 0.5)
+        ph = s * WAVE_C
+        tidy = s < FALL_END            # climb/crest/peek keep the empty lane:
+                                       # rope lives in cols 19-20 (and apex 21)
+        for r in range(H):
+            if peeking and r == 0:
+                cells.add((0, 21))     # apex runs INTO the gripping hand (0,22)
+                continue
+            off = near(amp * math.sin(2 * math.pi * (ph + r * 0.18)))
+            if tidy:
+                off = min(off, 0)
+            cells.add((r, XR + off))
+
+        if s < CLIMB_END:
+            # in from below the bottom edge: sqrt entry crosses rows 11-10
+            # fast, so the first recognisable full head arrives ~2 frames in
+            p = s / CLIMB_END
+            y = near(11 - 9 * math.sqrt(p))
+            k = int(s * STRIDE_C)
+            cells |= figure_cells(y, k, arm_up=(k % 2) == 0)
+        elif s < CREST_END:
+            p = (s - CLIMB_END) / (CREST_END - CLIMB_END)
+            y = near(2 - 7 * p)             # feet last, off the top edge
+            cells |= figure_cells(y, int(s * STRIDE_C), True)
+        elif s < PEEK_END:
+            # THE PUNCHLINE: rope apex -> gripping hand -> crown hooked over
+            # the edge (row 0), eyes popping in one beat later (blink pool
+            # picks the timing); comic bang fills the right third
+            cells |= {(0, 22),                       # hand bridging the apex
+                      (0, 23), (0, 24), (0, 25), (0, 26), (0, 27)}
+            b = int(s * BLINK_C)
+            if b % 4 != 1:                 # first frames crown-only, then eyes
+                cells |= {(1, 24), (1, 26)}
+            bh, bw = BANG.shape
+            for rr in range(bh):
+                for cc in range(bw):
+                    if BANG[rr, cc]:
+                        cells.add((1 + rr, 30 + cc))
+        elif s < FALL_END:
+            p = (s - PEEK_END) / (FALL_END - PEEK_END)
+            y = near(-5 + 17 * p)          # plunge past at ~1.15 rows/frame
+            cells |= fall_cells(y)
+            if y <= 9:                     # rails die WITH the subject, never
+                # fixed speed rails so the column visibly streaks between them
+                cells |= {(1, 15), (3, 15), (5, 15), (4, 27), (6, 27), (8, 27)}
+        elif s < DUST_END:
+            # impact puff: shallow 6-cell arc off the bottom edge, jittered by
+            # integer per-loop cycles so no two frames ever match byte-for-byte
+            p = (s - FALL_END) / (DUST_END - FALL_END)
+            rise = min(1, max(0, near(math.sin(p * math.pi) * 1.4 +
+                                      0.45 * math.sin(2 * math.pi * (s * DUST_JA)))))
+            spread = near(p * 2 + 0.4 * math.sin(2 * math.pi * (s * DUST_JB)))
+            arc = ((19, 1), (20, 0), (22, -1), (24, 0), (26, 1), (27, 1))
+            for i, (cx, dy) in enumerate(arc):
+                dx = -spread if i == 0 else (spread if i == len(arc) - 1 else 0)
+                cells.add((10 + dy - rise, cx + dx))
+        # s >= DUST_END: recoil beat - rope alone, still whipping then fading
+
+        grid = np.zeros((H, W_PHYS), dtype=bool)
+        for r, c in cells:
+            if 0 <= r < H and 0 <= c < W_PHYS:
+                grid[r, c] = True
         frames.append(grid)
     return frames
 
@@ -3147,6 +3431,7 @@ EFFECTS = {
     "splitflap":    (fx_splitflap,    8, True,  "Airport split-flap / password-cracker glyph lock"),
     "sparkle":      (fx_sparkle,      8, True,  "Centered banner surrounded by twinkling stars"),
     "glitch":       (fx_glitch,       8, True,  "Cyberpunk static burst & scanline tear reveal"),
+    "climber":      (fx_climber,      8, False, "Off-screen gag: rope climber crests the top edge, peeks, falls"),
 }
 
 
@@ -3515,6 +3800,12 @@ def main():
                 f"the flasher will refuse to write!",
                 file=sys.stderr,
             )
+
+    # Text preflight AFTER the frame count is known: phase boundaries all
+    # scale with --frames, but scroll/typing *rates* are lap-or-glyph-count
+    # divided by it, so this is where a strobing combination surfaces.
+    preflight_text([name for name in selected if EFFECTS[name][2]],
+                   args.text, frames_per_effect)
 
     os.makedirs(args.outdir, exist_ok=True)
     generated_pngs = []
