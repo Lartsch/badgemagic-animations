@@ -3011,9 +3011,9 @@ def fx_peekaboo(n_frames, **_):
     # hi), so the stroke touches neither. hi re-seated to fit the corridor.
     PEEKS = (
         ("left",   3,  0, 0, -1, 8,  2, 17,  6, (9, 11, 13, 15)),
-        ("top",    0, 29, -1, 0, 8,  1,  9,  3, (27, 25, 23, 21)),
+        ("top",    0, 29, -1, 0, 8,  1,  9,  4, (27, 25, 23, 21)),
         ("right",  4, 36, 0, +1, 8,  4, 16,  7, (34, 32, 30, 28)),
-        ("bottom", 5,  4, +1, 0, 6,  1, 21,  6, (13, 15, 17, 19)),
+        ("bottom", 5,  4, +1, 0, 6,  1, 21,  5, (13, 15, 17, 19)),
     )
     # Cadences in cycles/loop: integers keep every blink seam-exact, and they
     # scale with n_frames so the LED chatter keeps REAL-time speed (flash every
