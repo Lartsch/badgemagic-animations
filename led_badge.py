@@ -2997,7 +2997,7 @@ def fx_peekaboo(n_frames, **_):
     HI = render_pixel_text("hi")            # 7 rows x 11 cols of 5x7 font
     HI_HI = HI.shape[0]
     HI_W = HI.shape[1]
-    IN_END, HOLD_END = 0.25, 0.57
+    IN_END, HOLD_END = 0.25, 0.63
     # (edge, full-depth origin, direction TOWARDS off-screen, depth in cells,
     #  "hi" origin): an 8-wide head keeps 2 dark cells between each eye dot and
     #  its side wall (6 wide welded eyes to the walls and read as a slab), and
@@ -3049,9 +3049,9 @@ def fx_peekaboo(n_frames, **_):
     # byte-identical state wins, so the seam delta is 0 at any --frames.
     need = HOLD_END + len(PEEKS) / max(2, n_frames) + 0.001
     off = need
-    for i in range(200):
+    for i in range(700):
         cand = need + i * 0.0005
-        if cand > 0.94:
+        if cand > 0.97:
             break
         if phase_state(0.0, cand) == phase_state(1.0 - 1.0 / max(2, n_frames), cand):
             off = cand
@@ -3086,10 +3086,12 @@ def fx_peekaboo(n_frames, **_):
         wink = blink and not cut            # eyes dark ONLY mid-hold...
         if not wink:
             cells |= {(r0 + 1, c0 + 2), (r0 + 1, c0 + 5)}   # ...and with mouth
-        if flash or wink:                           #  open (never a blank slab)
-            cells.add((r0 - 1, c0 + 3))             # stud+tip LED + speaker
-            cells.add((r0 - 2, c0 + 3))
-            cells |= {(r0 + 2, c0 + 3), (r0 + 2, c0 + 4)}
+        if flash or wink:                           # speaker mouth (never a
+            cells |= {(r0 + 2, c0 + 3), (r0 + 2, c0 + 4)}   # blank slab face)
+        # antenna stud + tip: STEADY (user review: no flicker up there), clipped
+        # by the panel edge like everything else
+        cells.add((r0 - 1, c0 + 3))
+        cells.add((r0 - 2, c0 + 3))
 
         # "hi" blinks in for most of the hold, winking off before it leaves
         hi_on = False
