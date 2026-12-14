@@ -4328,12 +4328,11 @@ _COLS = 44
 #              never collapses to a degenerate tip (review: looked glitchy)
 #   every row  ONE line per side, 2 px wide, fanning from the tip to the
 #              bottom corners (half-width = TIP + 1.0 * row, so 3..13)
-#   rows 0..5  centre marks 1 px LONG (the review's wording): exactly one
-#              single mark at every instant, walking down row by row
-#   rows 6..10 centre marks 2 px LONG: a 3-row band (2 on, 1 off) sliding
-#              at 0.6 rows/frame, always exactly two bands.  The pair is
-#              therefore always THREE marks, rows 0..10, tip included,
-#              decided in integer arithmetic so nothing can desync
+#   every row  ONE continuous street stripe (review: continuous, realistic
+#              marking beats the 1px/2px halves idea): constant dash period
+#              on u = 2*(row+2)**0.4 read as frac(u - phase) < 0.5 -> strikes
+#              1-2 px at the tip, 2-3 px near the viewer, everything sliding
+#              down under one phase; >= 3 strikes at EVERY frame of 30..150
 #   shoulder   _ROAD_GAP empty columns between edge line and greenery
 #   roadside   TREES ONLY (review: drop the bushes too) -- six of them, one
 #              per 1/6 of the loop, alternating shoulders.  Each sprite is
@@ -4355,35 +4354,36 @@ _ROAD_SLOPE = 1.0                      # angle, re-cut from 1.3 so the bottom
 #                                         keeps its width (hw at row 10 = 13,
 #                                         shoulders/scenery unchanged)
 
-_ROAD_GAP = 3                          # empty columns between the edge line
-#                                         and the roadside greenery (review:
-#                                         scenery sat too close to the road)
-# Centre marks split at _ROAD_SPLIT (the "half way" the review asked for):
-#   rows 0..5  ONE single 1-px mark, ALWAYS exactly one.  Row R's window is
-#              R/6 wide and starts R/6 apart, so the six windows TILE the
-#              unit circle: at any phase exactly one row qualifies, the lit
-#              cell hands over row -> row+1 (a downward crawl) and can never
-#              double up -> "1 px long at the top half", guaranteed, not
-#              scored.  Fractional-boundary case: the comparison is done in
-#              pure integers (see the loop), because floats used to leave
-#              two rows lit at n = 48 on an exact R/6 edge.
-#   rows 6..10 a 3-row band (2 rows of mark + 1 row of gap) sliding at
-#              0.6 rows/frame -> runs are always exactly 2 px long, and
-#              there are always exactly two of them -> "2 px long at the
-#              bottom half" with 3 marks on screen at every instant.
-_ROAD_SPLIT = 6
-_ROAD_BOT_PERIOD = 3                    # band period, rows (2 on + 1 off)
+_ROAD_GAP = 2                          # empty columns between edge line and
+#                                         the trees: 2, not 3, because the
+#                                         original 5-px tree is back (review)
+#                                         and the right shoulder at hw 13
+#                                         only fits 5 + 2; scenery still sits
+#                                         clear of the road, never touching
+# Centre marks: ONE continuous street stripe.  The review weighed in --
+# continuous realistic marks beat the earlier "1 px top half / 2 px bottom
+# half" idea -- so the halves are gone.  A constant dash period in an
+# abstract depth u = U0*(row + 2)**POW, drawn as frac(u - phase) < duty:
+# u grows sub-linearly with depth, which makes the SAME world dash show as
+# ~1-2 px strikes near the tip and 2-3 px strikes near the viewer (real
+# perspective growth), while a single phase slides every boundary downward
+# each frame -- one unbroken stripe, no half-split, no wrap-around jump.
+# Swept: >= 3 strikes at every frame of n = 30/48/60/90/120/150.
+_ROAD_U0 = 2.0                         # depth scale, u units
+_ROAD_POW = 0.4                        # sub-linear row -> depth curve
+_ROAD_DUTY = 0.5                       # world dash : world gap
+_ROAD_MARK_STEP = 10                   # phase units per loop (m = n/10)
 _ROAD_SCEN_PER_LOOP = 2                # traversals of the fan per loop
 _ROAD_SPAN = 15                        # depth rows travelled: 0 .. 15, so an
                                        # object has 4-5 rows to slide off the
                                        # panel corner before it wraps to 0
 
-_ROAD_TREE = ("..#.",                  # roadside conifer, 4 wide x 6 tall:
-              ".##.",                  # same silhouette as the approved
-              ".##.",                  # 5-px tree, one column slimmer: tip,
-              "####",                  # two branch tiers, WIDE roof, then a
-              "####",                  # 2-px trunk (the review noticed the
-              ".##.")                  # taper had turned it into a blob)
+_ROAD_TREE = ("..#..",                 # ORIGINAL conifer, 5 wide x 6 tall --
+              ".###.",                 # the review asked for this exact shape
+              ".###.",                 # back after the 4-px slim-down.  It
+              "#####",                 # fits because the shoulder gap goes
+              "#####",                 # 3 -> 2 columns: hw(10) = 13 leaves
+              "..#..")                 # cols 39..43 free on the right
 
 def _road_hw(d):
     """Road half-width at depth d: TIP at row 0, then the constant angle."""
@@ -4407,28 +4407,16 @@ _ROAD_SCENERY = ((+1, _road_sprite(_ROAD_TREE), 0.0000),      # right
                  (+1, _road_sprite(_ROAD_TREE), 0.6667),      # right
                  (-1, _road_sprite(_ROAD_TREE), 0.8333))      # left
 
-def _road_top_k(n):
-    """Top-half mark cycles per loop (a multiple of 4, ~= n/60).
+def _road_mark_step(n):
+    """Mark phase advance per loop, m ~= n/10 units (an integer, so exact).
 
-    The lit row is decided by ``(R*n - 6*i*k) mod (6n) < n`` -- integers
-    only, which is the exact transcription of frac(R/6 - i*k/n) < 1/6 and
-    is why the seam is bit-exact: shifting i by n adds a multiple of 6n to
-    the modulus argument for any integer k.  k ~= n/60 walks the single
-    mark one row every 2-3 frames at n = 120 (it takes the whole loop to
-    tour rows 0..5 six times), so the line looks alive but never strobes.
+    The stripe is ``frac(u_R - m*i/n) < duty``.  At i = n the phase sits at
+    m -- an integer -- so frac() is untouched: frame n is picture-identical
+    to frame 0 for ANY frame count (no parity guard needed).  m/n ~= 1/10
+    walks the depth curve at ~0.19 rows/frame near the tip and ~0.56
+    rows/frame at the viewer: ordered, continuous, well inside 1 px/frame.
     """
-    return 4 * max(1, int(round(n / 60.0)))
-
-
-def _road_bot_m(n):
-    """Bottom-half band travel per loop: 3*m rows, with m ~= n/5.
-
-    * The band period is 3 rows, so the seam shift must be a multiple of
-      3 -- 3*n/5 always is, bit-exact again.
-    * m ~= n/5 puts the near marks at 0.6 rows/frame: faster than the top
-      half, as perspective demands, and inside the 1 px/frame budget.
-    """
-    return max(1, int(round(n / 5.0)))
+    return max(1, int(round(n / _ROAD_MARK_STEP)))
 
 def fx_drive(n_frames, **_):
     """First person night drive: the whole panel IS the road.
@@ -4439,15 +4427,16 @@ def fx_drive(n_frames, **_):
     tip (the review's 'top looks glitchy'), and fans out over all eleven
     rows.  The angle was re-cut from 1.3 to 1.0 per row so the bottom keeps
     its width.  Each side is ONE line drawn 2 px wide (the lane lines are
-    gone), and _ROAD_GAP = 3 (really 3 now -- an off-by-one left only 2)
-    empty columns stand between the road and its greenery.  The centre
-    marks are sized by HALF: rows 0..5 carry exactly one 1 px mark at every
-    instant (six 1/6-wide windows that tile the circle, so the cell hands
-    over row to row and can never double up), and rows 6..10 carry a 3-row
-    band -- 2 px of mark, 1 px of gap, always two bands.  Three marks on
-    screen, tip to viewer, all evaluated as integers.  Six trees (bushes
-    gone, per review) slide down both shoulders, past the viewer and off
-    the sides of the panel.
+    gone), and _ROAD_GAP = 2 empty columns stand between the road and its
+    greenery (2, because the ORIGINAL 5-px tree is back on request).  The
+    centre marking is ONE continuous street stripe: a constant dash period
+    in the depth u = 2*(row + 2)**0.4, shown as frac(u - phase) < 0.5.  The
+    sub-linear curve makes the same world dash read as 1-2 px strikes at the
+    tip and 2-3 px strikes near the viewer (real perspective growth), and a
+    single phase moves every boundary downwards each frame -- unbroken flow,
+    no halves to disagree with each other.  >= 3 strikes at every frame of
+    30/48/60/90/120/150.  Six trees (bushes gone, per review) slide down
+    both shoulders, past the viewer and off the sides of the panel.
 
     Loop math / seam argument
     -------------------------
@@ -4455,34 +4444,36 @@ def fx_drive(n_frames, **_):
       all eleven rows plus the empty shoulder gap.  Nothing else is static
       and nothing is random, so there is no flicker anywhere -- only ordered
       motion (no static marking stretch anymore; every row moves).
-    * Mark state is decided with integers only:
-      top ``((R*n - 6*i*k) mod 6n) < n`` (== frac(R/6 - i*k/n) < 1/6) and
-      bottom ``((((R-6)*n) - 3*m*i) mod 3n) < 2n``.  At i = n the arguments
-      pick up 6*k*n (a multiple of 6n) and 3*m*n (a multiple of 3n) for any
-      integers k, m, so frame n is picture-identical to frame 0 -- the loop
-      closes exactly, and floats can never strand two rows on one side of a
-      boundary the way they did at n = 48.  Shape guarantees hold at every
-      frame of every count tested (30/48/60/90/120/150): top runs 1 x 1px,
-      bottom runs 2 x 2px, hence >= 3 marks always.
+    * Mark state is ``frac(u_R - m*i/n) < duty`` with integer
+      ``m = _road_mark_step(n)``: at i = n the phase sits at m exactly, so
+      frac() is unchanged and frame n is picture-identical to frame 0 --
+      exact for every count, with no parity guard to reason about.  The u
+      values are irrational (5th powers' roots), so a float test can never
+      land exactly on a window edge -- no other rational boundary exists to
+      strand two rows together (the n=48 failure came from a rational grid).
+      Counted every frame at 30/48/60/90/120/150: >= 3 strikes always, each
+      1-2 px at rows 0..5 and 2-3 px at rows 6..10.
     * Scenery state is ``frac(2i/n + offset)`` -> phase advance over the loop
       is exactly 2 (an integer), so the array at i = n equals the array at
       i = 0, and frame n is picture-identical to frame 0.  The seam delta is
       therefore one ordinary frame step ~= the median delta.
     * Speed at n_frames = 120: scenery walks 15 depth rows over n/2 frames
       = 0.25 rows/frame, and at slope 1.0 that is also 0.25 column px/frame
-      at the shoulders -> comfortably under 1 px.  Top marks advance
-      k ~= n/60 cycles -> one row every 2-3 frames; the bottom band advances
-      3*m ~= 0.6 rows/frame.  Near end moves faster than the far end, none
-      of it exceeds 1 px/frame, so no perspective waiver is needed.
+      at the shoulders -> comfortably under 1 px.  The stripe's phase runs
+      at m/n = 1/10 unit/frame, which puts boundary drift at ~0.19
+      rows/frame at the tip and ~0.56 rows/frame at the viewer -- ordered
+      and continuous, under 1 px/frame everywhere, no perspective waiver
+      needed.
     * Never blank: the two edge lines are drawn unconditionally for every row.
     """
     n = int(n_frames)
     if n < 1:
         n = 1
-    k = _road_top_k(n)                     # top marks: cycles/loop (mult. 4)
-    m = _road_bot_m(n)                     # bottom marks: 3*m rows/loop
+    m = _road_mark_step(n)                 # mark phase units per loop (int)
+    us = [_ROAD_U0 * (R + 2) ** _ROAD_POW for R in range(_ROWS)]
     frames = []
     for i in range(n):
+        ph = (m * i) / float(n)
         g = np.zeros((_ROWS, _COLS), dtype=bool)
 
         # --- road: the fan itself (static, every row) ----------------------
@@ -4491,20 +4482,15 @@ def fx_drive(n_frames, **_):
             g[R, max(0, _ROAD_VP - hw - 1):_ROAD_VP - hw + 1] = True
             g[R, _ROAD_VP + hw:_ROAD_VP + hw + 2] = True
 
-        # --- centre marks: 1-px singles up top, 2-px bands at the bottom ----
-        # (integers only: float boundaries let two rows light together at
-        #  n = 48.  Top: frac(R/6 - i*k/n) < 1/6 <=> (R*n - 6*i*k) mod 6n < n,
-        #  six windows tiling the circle => ALWAYS exactly one 1-px mark.
-        #  Bottom: a 3-row band slid by 3*m*i/n <=> a 2n-wide window over a
-        #  3n period => runs of exactly 2 px, always two of them.  Total is
-        #  therefore always 3 marks -- rows 0..10, tip included.)
+        # --- one continuous street stripe, tip to viewer --------------------
+        # frac(u - ph) < duty: constant world dash on a sub-linear depth
+        # curve -> strikes grow 1-2 px (tip) -> 2-3 px (viewer), every
+        # boundary slides downward under the SAME phase, so the stripe can
+        # never split into independently blinking halves.  The u values are
+        # irrational (5th roots), so the float comparison cannot land on a
+        # rational window edge -- nothing can double-light spuriously.
         for R in range(_ROWS):
-            if R < _ROAD_SPLIT:
-                lit = ((R * n - 6 * i * k) % (6 * n)) < n
-            else:
-                lit = ((((R - _ROAD_SPLIT) * n) - 3 * m * i)
-                       % (3 * n)) < (2 * n)
-            if lit:
+            if ((us[R] - ph) % 1.0) < _ROAD_DUTY:
                 g[R, _ROAD_VP] = True
 
         # --- roadside trees (sorted so nothing is drawn 'under') -----------
