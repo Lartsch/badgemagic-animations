@@ -5055,10 +5055,6 @@ _SKT_START = {"box": 3, "ledge": 3, "rail": 3}   # first dx of the trick
 # last dx carrying a non-roll pose (landing is one step beyond it)
 _SKT_END = {"box": -4, "ledge": -5, "rail": -8}
 
-_SKT_LEG_K = 15                   # stance cadence cycles/loop (ODD -> seam)
-_SKT_ARM_K = 9                    # arm cadence cycles/loop (ODD -> seam)
-_SKT_LEAN_K = 13                  # upper-body lean cycles/loop (ODD -> seam)
-_SKT_HEAD_K = 11                  # head-check cadence (ODD -> seam)
 
 def _skt_dx(col):
     """Signed leading-edge offset from the board column, in [-22, 21]."""
@@ -5113,18 +5109,15 @@ _SKT_DECK_SLIVER = ".....###....."          # edge-on: a 3 px sliver
 # disconnected blobs floating at the top of the panel).  Every sprite below
 # is ONE connected component from its helmet down to its feet, and uses
 # every row it is given: no empty top row, no stray pixel, no hole.
-# NARROW person (review: too wide, not recognizable): the silhouette is a
-# 3 px column from face to hips -- the ONLY wide row is the arm span -- with
-# two 2 px shoes instead of a wide slab.  Width profile 2/3/7/3/3/4/2/4.
-# All one connected component; all 8 rows used.
+# ONE shape per state (review: simplify the figure AND its animations).
+# Width profile 2/3/7/3/3/4/2/4: a 3 px column from face to hips, a single
+# wide arm row, two 2 px shoes.  No pose variants, no cadence-driven swaps.
+# All one connected component; all rows used.
 _SKT_HEAD = ("......##.....",                # helmet top
-             ".....###.....")                # face (3 px, looking forward)
-_SKT_TORSO_OUT = ("...#######...",           # arms flung wide, level
-                  ".....###.....",           # chest: narrow column
-                  ".....###.....")           # hips
-_SKT_TORSO_BENT = (".....###.....",          # shoulders
-                   "...#######...",          # arms carried at mid height
-                   ".....###.....")          # hips
+             ".....###.....")                # face (3 px)
+_SKT_TORSO = ("...#######...",               # arms flung wide, level
+              ".....###.....",               # chest: narrow column
+              ".....###.....")               # hips
 _SKT_CROUCH_BODY = ("......##.....",         # helmet
                     ".....###.....",         # face
                     "...#######...",         # arms wide for balance
@@ -5133,22 +5126,14 @@ _SKT_CROUCH_BODY = ("......##.....",         # helmet
                     "...##...##...",         # knees folded wide
                     "....#...#....",         # shins
                     "...##...##...")         # shoes on the deck
-_SKT_LEGS_A = ("....##.##....",              # thighs (4-5, 7-8)
-               ".....#.#.....",              # shins over the trucks
-               "....##.##....")              # two 2 px shoes
-_SKT_LEGS_B = ("....#####....",              # thighs together
-               "....#...#....",              # shins apart
-               "...##...##...")              # shoes across the deck edges
-_SKT_AIR_UP = ("...#.....#...",              # hands thrown up
-               "...#.###.#...",              # forearms + face
-               "...#######...",              # shoulders tie it together
-               "....##.##....",              # thighs
-               ".....#.#.....")              # shins over the deck
-_SKT_AIR_OUT = (".....###.....",             # face
-                "...#######...",             # arms flung out
-                ".....###.....",             # chest: narrow
-                "....##.##....",             # thighs
-                ".....#.#.....")             # shins over the deck
+_SKT_LEGS = ("....##.##....",                # thighs (4-5, 7-8)
+             ".....#.#.....",                # shins over the trucks
+             "....##.##....")                # two 2 px shoes
+_SKT_AIR = (".....###.....",                 # face
+            "...#######...",                 # arms flung out
+            ".....###.....",                 # chest
+            "....##.##....",                 # thighs
+            ".....#.#.....")                 # shins over the deck
 
 # landing dust: (row, abs col), drifting one px back per frame.  Rows 7/8
 # always clear the obstacles (now rows 9/10), so it never merges into them.
@@ -5202,11 +5187,6 @@ def _skt_layers(n, i):
             crouch = dx >= _SKT_START[kind] or board == _SKT_DECK - 1
             break
 
-    # pose cadences (integer cycles per loop, K odd -> seam safe)
-    arm_out = ((i * _SKT_ARM_K) // n) % 2 == 1
-    leg_wide = ((i * _SKT_LEG_K) // n) % 2 == 1
-    legs = _SKT_LEGS_B if leg_wide else _SKT_LEGS_A
-
     if active == "rail":
         # full -> edge-on sliver -> inverted -> sliver -> full
         flip = {-1: "sliver", -2: "inverted", -3: "sliver",
@@ -5227,29 +5207,15 @@ def _skt_layers(n, i):
             for wc in (5, 7):
                 body.append((board + 1, _SKT_X0 + wc))
 
-    # body
-    lean = ((i * _SKT_LEAN_K) // n) % 2 == 1
-    head_check = ((i * _SKT_HEAD_K) // n) % 2 == 1
+    # body: ONE standing shape, ONE crouch, ONE air shape.  The only motion
+    # the figure itself has is the deck following dx (review: simplify the
+    # animations too -- no lean, head-check, arm or leg cadences remain).
     if board >= 8:                              # on / near the ground
-        if crouch:
-            art = _SKT_CROUCH_BODY
-        else:
-            art = _SKT_HEAD + (_SKT_TORSO_OUT if arm_out
-                               else _SKT_TORSO_BENT) + legs
-        cells = []
-        # two independent pose cadences on top of the limb ones: a weight
-        # sway (whole upper body) and a quick head check (head only)
-        for r, c in _skt_cells(art):
-            if r < 4:
-                c += 1 if lean else 0
-            if r < 2:
-                c += 1 if head_check else 0
-            cells.append((r, c))
-        body += [(board - 8 + r, c) for r, c in cells]
+        art = (_SKT_CROUCH_BODY if crouch
+               else _SKT_HEAD + _SKT_TORSO + _SKT_LEGS)
+        body += [(board - 8 + r, c) for r, c in _skt_cells(art)]
     else:                                       # airborne, deck anchored
-        body += [(board - 5 + r, c)
-                 for r, c in _skt_cells(_SKT_AIR_UP if arm_out
-                                        else _SKT_AIR_OUT)]
+        body += [(board - 5 + r, c) for r, c in _skt_cells(_SKT_AIR)]
 
     # landing dust: windowed on dx, drifting one px back per frame
     for dx in (-5, -6, -7):
@@ -5286,13 +5252,14 @@ def fx_skate(n_frames, **_):
 
     Sprite
     ------
-    A SIMPLIFIED EIGHT row ground figure (review: still no good before) in
-    three chunky masses - helmet + face, arms/chest/hips block, thighs +
-    shins + feet welded over the trucks - plus an 8 row crouch and a 5 row
-    airborne figure, all anchored one row above the deck, so board and body
-    always move together and the deck stays "glued under the feet" 4 rows
-    up at the peak.  With the floor fill gone the figure uses rows 1..8
-    while rolling (it used to stop at row 7).  The kickflip turns the deck through full -> edge-on sliver ->
+    A plain EIGHT row person in ONE standing shape (review: simplify figure
+    AND animations): helmet, face, one wide arm row, a 3 px body column,
+    thighs, shins, two 2 px shoes - plus ONE 8 row crouch shape for the
+    trick windows and ONE 5 row airborne shape for the flight, all anchored
+    one row above the deck, so board and body always move together and the
+    deck stays "glued under the feet" 4 rows up at the peak.  No lean,
+    head-check, arm or leg cadences remain.  With the floor fill gone the
+    figure uses rows 1..8 while rolling (it used to stop at row 7).  The kickflip turns the deck through full -> edge-on sliver ->
     inverted (wheels above the deck) -> sliver -> full while it floats over
     the rail.  Landing dust is keyed to dx (hence strictly periodic).
     Review removed the stray trailing dashes that hung mid-air beside the
@@ -5304,11 +5271,11 @@ def fx_skate(n_frames, **_):
     ``s0`` covers exactly one world period over frames 0..n-1 (the divider is
     n-1), so frame n-1 paints the same world position as frame 0; every
     obstacle, dx window, flip state and dust puff therefore repeats itself at
-    the wrap: the seam delta is exactly 0 for every frame count.  The limb
-    cadences use ``((i * K) // n) % 2`` with K odd and K <= n, which is 0 at
-    i = 0 and K-1 (even) at i = n-1, so the pose cadences close too.  There
-    is no floor fill any more, but the skater and board are drawn in EVERY
-    frame -> blanks = 0 at 30/48/120.
+    the wrap: the seam delta is exactly 0 for every frame count.  The figure
+    carries NO cadence any more (review: simplify) -- its state is a pure
+    function of dx (stand / crouch / air), periodic for exactly the same
+    reason.  There is no floor fill any more, but the skater and board are
+    drawn in EVERY frame -> blanks = 0 at 30/48/120.
     """
     n = int(n_frames)
     out = []
