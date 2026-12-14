@@ -5858,12 +5858,12 @@ _MON_TREES = ((_MON_TREE_ROUND, 0), (_MON_TREE_PINE, 15), (_MON_TREE_BUSH, 39))
 # stay out of the two flip windows for n in 30/48/120 -> seam delta 0).
 # Shapes: 0 = 1 px, 1 = 2 px pair, 2 = tiny 5 px plus (only two of them).
 _MON_STARS = (             # (x, y, cycles, phase, shape-kind)
-    (2, 1, 3, 0.24, 0), (6, 0, 4, 0.75, 1),
-    (10, 2, 3, 0.29, 2), (15, 0, 5, 0.80, 0),
-    (18, 1, 4, 0.35, 1), (21, 0, 6, 0.85, 0),
-    (26, 1, 3, 0.40, 0), (31, 0, 4, 0.90, 1),
-    (34, 1, 5, 0.45, 2), (39, 2, 4, 0.95, 0),
-    (42, 2, 3, 0.48, 1), (23, 0, 5, 0.72, 0),
+    # SIX stars only, one twinkle per loop each (one has two) -- the review
+    # called the old sky "disco": 12 stars x 3-6 cycles was 98 on/off flips
+    # per loop, this is 12.  Phases are spread so no two ever flip together.
+    (2, 1, 1, 0.10, 0), (11, 2, 1, 0.45, 1),
+    (17, 0, 1, 0.85, 0), (27, 1, 2, 0.30, 2),
+    (35, 1, 1, 0.60, 0), (42, 2, 1, 0.20, 1),
 )
 _MON_STAR_SHAPES = (
     ((0, 0),),
@@ -5926,6 +5926,9 @@ def fx_moon(n_frames, **_):
       blanks == 0.
     * Stars are pure cadences: on when ``(u * cycles + phase) % 1 < 0.5`` with
       integer cycles, so frame n-1 wraps into frame 0 like any other step.
+      The sky is deliberately quiet (review: less disco): SIX stars at one
+      cycle per loop each (one at two) = 12 on/off flips in the whole loop,
+      against 98 before, with phases spread so nothing flips together.
     * The moon is windowed strictly inside (0, 1) (0.10 .. 0.90 of the loop)
       and at both ends its centre sits at y0 = 12, i.e. its blit starts on
       row 10, which is lit floor - completely occluded, seam contribution 0.
