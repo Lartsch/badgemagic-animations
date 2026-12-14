@@ -3010,25 +3010,21 @@ def fx_peekaboo(n_frames, **_):
     # plus an EXCLUDED air column on each end (robot | gap | X.X.X.X | gap |
     # hi), so the stroke touches neither. hi re-seated to fit the corridor.
     PEEKS = (
-        ("left",   3,  0, 0, -1, 8,  2, 17,  6, (9, 11, 13, 15)),
-        ("top",    0, 29, -1, 0, 8,  1,  9,  4, (27, 25, 23, 21)),
-        ("right",  4, 36, 0, +1, 8,  4, 16,  7, (34, 32, 30, 28)),
-        ("bottom", 5,  4, +1, 0, 6,  1, 21,  5, (13, 15, 17, 19)),
+        ("left",   3,  0, 0, -1, 8,  2, 21,  6, (11, 13, 15, 17)),
+        ("top",    0, 29, -1, 0, 8,  1,  5,  4, (25, 23, 21, 19)),
+        ("right",  4, 36, 0, +1, 8,  4, 12,  7, (32, 30, 28, 26)),
+        ("bottom", 5,  4, +1, 0, 6,  1, 25,  5, (15, 17, 19, 21)),
     )
     # Cadences in cycles/loop: integers keep every blink seam-exact, and they
     # scale with n_frames so the LED chatter keeps REAL-time speed (flash every
     # 2 frames) instead of thinning out over a long loop - without that, a slow
     # --frames 480 would leave more than half its frames completely still.
-    FLASH_C = max(15, n_frames // 2)      # antenna tip / stud flash (every 2f)
-    EYE_C = max(8, n_frames // 40)        # eye blink (once per ~40 frames)
-    # ...nudged by parity so BOTH cadences read identical on the two seam
-    # frames (u=0 vs u=1-1/n): the seam then costs at most a normal frame of
-    # delta instead of a coincidental LED flip.
+    FLASH_C = max(15, n_frames // 2)      # speaker-mouth chatter (every 2f)
+    # ...nudged by parity so the one remaining cadence reads identical on both
+    # seam frames (u=0 vs u=1-1/n): no coincidental LED flip at the loop point.
     u_end = 1.0 - 1.0 / max(2, n_frames)
-    while int(u_end * FLASH_C) % 2 != 0:  # int(0*C)%2 == 0 at u=0
+    while int(u_end * FLASH_C) % 2 != 0:  # int(0*FLASH_C)%2 == 0 at u=0
         FLASH_C += 1
-    while int(u_end * EYE_C) % 4 == 3:    # int(0*EYE_C)%4 == 0 at u=0: eyes on
-        EYE_C += 1
 
     def depth_of(q, dmax):
         if q < IN_END:                    # slide in (7 cells across 0.25 block)
@@ -3062,13 +3058,10 @@ def fx_peekaboo(n_frames, **_):
         """Everything that draws the LEFT peek, as one seam-comparable tuple."""
         t = u * len(PEEKS) + off
         q = t - math.floor(t)
-        cut = q < IN_END or q >= HOLD_END
         dmax = PEEKS[0][5]
         return (int(math.floor(t)) % len(PEEKS),   # same peek block (no hop)
                 depth_of(q, dmax),                 # same stroke position
-                cut,                               # eyes are on in both frames
-                (int(u * EYE_C) % 4 == 3) and not cut,
-                int(u * FLASH_C) % 2 == 0,
+                int(u * FLASH_C) % 2 == 0,         # mouth chatter parity
                 speech_seq(q))
 
     # Loop-offset: the seam sits inside the EXIT stretch (a monotone slide-back
@@ -3115,12 +3108,10 @@ def fx_peekaboo(n_frames, **_):
         # face: eye dots blink on their own cadence; the speaker mouth chatters
         # every other frame so no frame of a slow --frames ever goes fully still
         flash = int(u * FLASH_C) % 2 == 0
-        blink = int(u * EYE_C) % 4 == 3
-        cut = q < IN_END or q >= HOLD_END   # head is clipped: keep the face
-        wink = blink and not cut            # eyes dark ONLY mid-hold...
-        if not wink:
-            cells |= {(r0 + eye_r, c0 + 2), (r0 + eye_r, c0 + 5)}
-        if flash or wink:               # ...and the mouth covers a wink frame
+        # eyes: STEADY (user review: no flicker) - only the speaker mouth keeps
+        # its per-2-frame chatter, which is what stops slow frames going still
+        cells |= {(r0 + eye_r, c0 + 2), (r0 + eye_r, c0 + 5)}
+        if flash:
             cells |= {(r0 + mou_r, c0 + 3), (r0 + mou_r, c0 + 4)}
         # antenna stud + tip: STEADY (user review: never flicker up there);
         # above the head for side/floor peeks, BELOW it when flipped on the
