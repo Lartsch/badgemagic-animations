@@ -204,20 +204,26 @@ def fit_text(msg, max_width):
 #   tickers (marquee/sinescroll)  -> one lap per loop; length sets scroll speed,
 #                                    >5 panels scrolls too fast to read at speed 8
 #   terminal line (typewriter)    -> the whole line must be readable in the hold
-#   centered boards (splitflap, sparkle, glitch) -> STRICT screen-width caps:
-#                                    whatever fits shows in full, centered;
-#                                    over-width input is cut BEFORE drawing, so
-#                                    there is no ticker and no half-visible tail
-#                                    ever (user review: "otherwise text won't be
-#                                    visible in the end")
+#   scroll-cap (READABLE_PX): the ONE readability rule for everything that
+#                                    travels: one lap of <= 5 panels per loop
+#                                    = 1.8px/frame ~ 27px/s at the device's
+#                                    15fps - past that a pass-by turns into a
+#                                    smear before it can be read (per-run rate
+#                                    warnings layer on top via preflight_text)
+#   centered boards (splitflap, glitch) -> STRICT screen-width caps: whatever
+#                                    fits shows in full, centered; over-width is
+#                                    cut BEFORE drawing - never a ticker (their
+#                                    content is a centered reveal, not travel)
 #   bounce has no cap: its envelope animation wraps text of any width (its own
 #        wide-mode), so nothing is ever cut there either
+READABLE_PX = 5 * W_PHYS          # the shared scroll readability cap (220px)
+
 TEXT_PX_LIMITS = {
-    "marquee":     5 * W_PHYS,          # 220px ~ 36 ASCII chars
-    "sinescroll":  5 * W_PHYS,          # 220px ~ 36 ASCII chars
+    "marquee":     READABLE_PX,         # scrolls; 5 panels/lap max
+    "sinescroll":  READABLE_PX,         # scrolls; 5 panels/lap max
     "typewriter":  2 * (W_PHYS - 6),    # 76px = two terminal screens ~ 12 chars
     "splitflap":   W_PHYS,              # strictly screen width (44px), no ticker
-    "sparkle":     W_PHYS - 2,          # 42px: full message visible + halo margin
+    "sparkle":     READABLE_PX,         # keeps its marquee, SAME readability cap
     "glitch":      W_PHYS,              # full-bleed reveal, never scrolls
 }
 
@@ -2881,6 +2887,10 @@ def fx_sparkle(n_frames, text=None, **_):
     rng = random.Random(909)
     msg = text if text else "38C3 ⭐"
     bmp = render_pixel_text(msg)
+    if bmp.shape[1] > W_PHYS:
+        # keeps its marquee (user review) - pad for word spacing at the wrap
+        # seam; the READABLE_PX clamp upstream guarantees lap speed stays readable
+        bmp = render_pixel_text(msg.rstrip() + "    ")
     bh, bw = bmp.shape
 
     # sparkle boost (user review): more stars, slightly longer duty - a star
@@ -2901,11 +2911,11 @@ def fx_sparkle(n_frames, text=None, **_):
             c0 = (W_PHYS - bw) // 2
             grid[2 : 2 + bh, c0 : c0 + bw] = bmp
         else:
-            # only reachable outside --text (clamped to 42px): centre-crop so
-            # the still-visible part sits centered; never a scrolling band
-            start = max(0, (bw - W_PHYS) // 2)
-            dw = min(bw - start, W_PHYS)
-            grid[2 : 2 + bh, 0 : dw] = bmp[:, start:start + dw]
+            # marquee: one lap per loop (seam-exact, modulo the padded width),
+            # stars afterwards only land in the dark leftovers either way
+            scroll = int(round((f / max(1, n_frames)) * bw))
+            for col in range(W_PHYS):
+                grid[2 : 2 + bh, col] = bmp[:, (scroll + col) % bw]
 
         # sparkle boost (user review): 36 stars at ~1/3 duty, cross-glow 1/10 -
         # every glowing cell refuses to overwrite the lit banner cells
@@ -2915,7 +2925,7 @@ def fx_sparkle(n_frames, text=None, **_):
                 continue
             if not grid[sy, sx]:
                 grid[sy, sx] = True
-            if phase < 0.10:
+            if phase < 0.08:               # big cross-glows: back DOWN a touch
                 for dr, dc in ((-1, 0), (1, 0), (0, -1), (0, 1)):
                     r2, c2 = sy + dr, sx + dc
                     if 0 <= r2 < H and 0 <= c2 < W_PHYS and not grid[r2, c2]:
