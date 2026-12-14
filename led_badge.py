@@ -2899,11 +2899,44 @@ def fx_sparkle(n_frames, text=None, **_):
     # 5 frames instead of the old expected ~2.9 per frame (review: "big
     # sparkles should be RARE, all others small")
     BIG_P, BIG_W = 0.10, 0.06
-    stars = [
-        (rng.randint(0, W_PHYS - 1), rng.randint(0, H - 1), rng.random(),
-         rng.choice([2, 3, 4]), rng.random() < BIG_P)
-        for _ in range(30)                  # slightly calmer overall (review)
-    ]
+    # ...BUT star POSITIONS obey the review rule "at least 3px apart, always":
+    # any two twinkle centres must keep Chebyshev >= 3 (so even two 4-arm
+    # flares brushing shoulders can't merge). Rejection-sample from a shuffled
+    # grid, then deterministic top-up - order-preserving rng for phases/types.
+    spot = random.Random(2027)
+    cells = [(x, y) for y in range(H) for x in range(W_PHYS)]
+    placed = []
+    for _ in range(64):                     # shuffled greedy first
+        spot.shuffle(cells)
+        placed = []
+        for cell in cells:
+            if all(max(abs(cell[0] - a[0]), abs(cell[1] - a[1])) >= 3
+                   for a in placed):
+                placed.append(cell)
+                if len(placed) >= 30:
+                    break
+        if len(placed) >= 30:
+            break
+    if len(placed) < 30:                    # top-up: deterministic sweep
+        for y in range(H):
+            for x in range(W_PHYS):
+                if (x, y) in placed:
+                    continue
+                if all(max(abs(x - a[0]), abs(y - a[1])) >= 3 for a in placed):
+                    placed.append((x, y))
+                if len(placed) >= 30:
+                    break
+            if len(placed) >= 30:
+                break
+    stars = []
+    for x, y in placed[:30]:                 # slightly calmer overall (review)
+        # drain the two coordinate draws the old uniform sampler made, so every
+        # phase/type/flare flag stays exactly on the reviewed schedule - only
+        # the POSITIONS change (that's what fixed the seam slip: with a fresh
+        # stream ~1.5 stars landed in the loop-boundary band and flickered)
+        rng.randint(0, W_PHYS - 1)
+        rng.randint(0, H - 1)
+        stars.append((x, y, rng.random(), rng.choice([2, 3, 4]), rng.random() < BIG_P))
     frames = []
     for f in range(n_frames):
         u = f / n_frames
