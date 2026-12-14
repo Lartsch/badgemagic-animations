@@ -2893,10 +2893,15 @@ def fx_sparkle(n_frames, text=None, **_):
         bmp = render_pixel_text(msg.rstrip() + "    ")
     bh, bw = bmp.shape
 
-    # sparkle boost (user review): more stars, slightly longer duty - a star
-    # now glows ~1/3 of its cycle instead of 1/4
+    # sparkle boost (user review): 36 twinkling dots at ~1/3 duty - but the
+    # BIG 4-arm flares are their own rare species: only ~10% of the stars can
+    # ever flare, and only for 6% of their cycle, so crosses show up on ~1 in
+    # 5 frames instead of the old expected ~2.9 per frame (review: "big
+    # sparkles should be RARE, all others small")
+    BIG_P, BIG_W = 0.10, 0.06
     stars = [
-        (rng.randint(0, W_PHYS - 1), rng.randint(0, H - 1), rng.random(), rng.choice([2, 3, 4]))
+        (rng.randint(0, W_PHYS - 1), rng.randint(0, H - 1), rng.random(),
+         rng.choice([2, 3, 4]), rng.random() < BIG_P)
         for _ in range(36)
     ]
     frames = []
@@ -2919,13 +2924,13 @@ def fx_sparkle(n_frames, text=None, **_):
 
         # sparkle boost (user review): 36 stars at ~1/3 duty, cross-glow 1/10 -
         # every glowing cell refuses to overwrite the lit banner cells
-        for sx, sy, p0, cycles in stars:
+        for sx, sy, p0, cycles, big in stars:
             phase = (u * cycles + p0) % 1.0
             if phase >= 0.32:
                 continue
-            if not grid[sy, sx]:
+            if not grid[sy, sx]:        # every star is at most a 1px twinkle
                 grid[sy, sx] = True
-            if phase < 0.08:               # big cross-glows: back DOWN a touch
+            if big and phase < BIG_W:   # ...and RARE stars flare 4-arm briefly
                 for dr, dc in ((-1, 0), (1, 0), (0, -1), (0, 1)):
                     r2, c2 = sy + dr, sx + dc
                     if 0 <= r2 < H and 0 <= c2 < W_PHYS and not grid[r2, c2]:
