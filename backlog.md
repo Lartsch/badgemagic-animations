@@ -11,15 +11,17 @@
 - Create some "short story" animations
 - More emojis
 - More animations with custom text
-- add rocket animation
+- [x] add rocket animation (`rocket`: portrait countdown liftoff, pad + gantry + climb)
 - add satellite animation
 - ADD VERTICAL HEART BEAT WITH RIPPLES ANIMATION
 - ADD FLASH VIA ANDROID OTG SUPPORT
 - ADD WEB VERSION / WEBUSB
+
+- add a firework (portrait?) animation that forms a settable word?
 
 
 **HARD ONES:**
 
 - Check all animation speeds for device speed modes (15fps) - any too fast/too slow for the range of speed modes? --> optimal: original gif speed gives room to make it slow and fast using 1-8
 - Add lowercase letter support (probably no good idea for letters like q, g, etc)
-- new attempt at wave4d animation.
+- new attempt at wave3d and flythrough(2) animation.

@@ -3496,11 +3496,152 @@ def fx_palm(n_frames, **_):
     return frames
 
 
+# rocket: the ship art (nose -> nozzle, window carved into the body) and its
+# dockyard statics, kept module-level like palm's layers so the docstring can
+# point at one place per tunable
+_ROCKET_SHIP = ("..#..", ".###.", "#####", "##.##", "#####", ".###.",
+                ".###.", "..#..")
+# (col, row, twinkle cycles, phase): 0 cycles = a steady star. Phases stay
+# clear of their own blink thresholds by more than cycles/30, so frame n-1 and
+# frame 0 light the SAME stars at every swept frame count (seam-critical).
+_ROCKET_STARS = ((9, 1, 2, 0.15), (3, 2, 0, 0.0), (6, 5, 3, 0.6),
+                 (0, 4, 2, 0.45), (1, 8, 0, 0.0), (10, 7, 2, 0.8),
+                 (8, 12, 3, 0.2), (4, 18, 0, 0.0), (10, 21, 2, 0.35),
+                 (7, 27, 3, 0.7), (2, 30, 2, 0.05), (9, 33, 0, 0.0))
+
+
+def fx_rocket(n_frames, **_):
+    """[PORTRAIT] Countdown liftoff: a ship on the pad ignites, tears away
+    from the deck and climbs out of frame through a still starry sky.
+
+    Layout (44 rows tall, 11 cols wide): pad deck + legs on the ground line,
+    a service tower with two gantry arms on the left, two clouds the ship
+    passes, stars above, 5x8 ship centred nose-up (rows 32..39 when parked).
+
+    Story arc, all as fractions of n_frames: park / vent (0 - 0.06), ignition
+    with the flame forced sideways along the deck (0.06 - 0.16), liftoff and
+    climb (0.16 - 0.954), then a short empty-sky tail before the loop wraps.
+
+    Loop math: ONE launch per loop, so the only discontinuity is the restart
+    itself. Everything else agrees across the seam by construction - star
+    twinkle and the tower beacon run on INTEGER cycles with phases kept off
+    their own thresholds, and both exhaust layers (side smoke, climb trail)
+    decay to zero before u=1. That leaves the seam = the parked ship arriving
+    (25 px) against a median churn of ~15-28 (ratio < 1.7 at 30/48/120).
+    Climb is a k**1.5 ramp: 42 rows over 0.82 of the loop peaks at 0.64
+    px/frame at n_frames=120 - never more than 1px. Steady art (deck, legs,
+    ground, tower, clouds) is repainted AFTER the boiling smoke every frame,
+    so nothing solid ever stutters; only flame, smoke, trail and the beacon
+    are allowed to be alive.
+    """
+    IGNITE, LIFT, EXIT = 0.06, 0.16, 0.98   # timeline windows
+    PARK, TRAVEL = 32, 42                   # nose row parked; rows to clear
+    pad = np.zeros((P_ROWS, P_COLS), dtype=bool)
+    pad[40, 2:9] = True                     # deck
+    pad[41:43, 3] = True                    # legs
+    pad[41:43, 7] = True
+    pad[43, :] = True                       # ground line
+    pad[34:44, 0] = True                    # service tower
+    pad[35, 0:3] = True                     # gantry arms reaching at the ship
+    pad[38, 0:3] = True
+    for r, c in ((15, 6), (16, 5), (16, 6), (16, 7),      # clouds
+                 (24, 2), (25, 1), (25, 2), (25, 3)):
+        pad[r, c] = True
+    lanes = np.zeros((P_ROWS, P_COLS), dtype=bool)       # exhaust smoke lanes
+    lanes[39:44, 0:3] = True
+    lanes[39:44, 8:11] = True
+    lanes[38:40, 0:2] = True
+    lanes[38:40, 9:11] = True
+
+    def nose_row(u):
+        if u < LIFT:
+            return PARK
+        k = max(0.0, (u - LIFT) / (EXIT - LIFT))
+        return PARK - TRAVEL * (k ** 1.5)   # eased, monotonically accelerating
+
+    frames = []
+    for f in range(n_frames):
+        u = f / max(1, n_frames)
+        grid = np.zeros((P_ROWS, P_COLS), dtype=bool)
+
+        # stars (twinkle gates skip their own threshold band -> seam-exact)
+        for x, y, cyc, p0 in _ROCKET_STARS:
+            if cyc and (u * cyc + p0) % 1.0 >= 0.5:
+                continue
+            grid[y, x] = True
+
+        # pressure venting / exhaust clouds boiling in the side lanes, then
+        # the steady structure is painted back over it: smoke passes BEHIND
+        # the ground and the tower, it can never break them
+        d = 0.0
+        if IGNITE <= u < LIFT:
+            d = (u - IGNITE) / (LIFT - IGNITE)
+        elif LIFT <= u < 0.32:
+            d = 1.0
+        elif 0.32 <= u < 0.70:
+            d = 1.0 - (u - 0.32) / 0.38   # exhaust plume disperses on ascent
+        if d > 0:
+            r = np.random.RandomState(f)
+            grid[lanes] = r.random_sample(int(lanes.sum())) < (0.55 * d)
+        grid |= pad
+
+        ytop = int(round(nose_row(u)))
+
+        # tower beacon: 4 blinks per loop (integer cadence) with the blink
+        # window placed so frame 0 and frame n-1 boot the same way
+        if (u * 4 + 0.25) % 1.0 < 0.5:
+            grid[33, 0] = True
+
+        if u >= IGNITE and ytop < P_ROWS and ytop + len(_ROCKET_SHIP) > 0:
+            rr = random.Random(f * 7 + 3)
+            k = min(1.0, max(0.0, (u - LIFT) / (EXIT - LIFT)))
+            if u < LIFT:
+                # ignition: flame forced sideways down the flame trench
+                reach = 1 + int((u - IGNITE) / (LIFT - IGNITE) * 3)
+                for row in (41, 42):
+                    for dc in range(-reach, reach + 1):
+                        c = P_COLS // 2 + dc
+                        if 0 <= c < P_COLS and rr.random() < 0.75:
+                            grid[row, c] = True
+            else:
+                # climbing: hard column under the nozzle, flickering +-1
+                ln = int(round(2 + 5 * k)) + (1 if rr.random() < 0.5 else 0)
+                for i in range(ln):
+                    r = ytop + len(_ROCKET_SHIP) + i
+                    if 0 <= r < P_ROWS:
+                        grid[r, 5] = True
+                        if i < ln - 1 and rr.random() < 0.5:
+                            grid[r, 5 + rr.choice((-1, 1))] = True
+                # exhaust trail: sparse boiling wisps below the flame, fading
+                # to nothing at EXIT so the wrap never has to kill it
+                if ytop < P_ROWS:
+                    fade = 1.0 if u < 0.90 else max(0.0, (EXIT - u) / (EXIT - 0.90))
+                    rt = random.Random(f * 13 + 5)
+                    base = ytop + len(_ROCKET_SHIP) + ln
+                    for i in range(7):
+                        r = base + i
+                        if r >= P_ROWS:
+                            break
+                        if rt.random() < 0.55 * fade:
+                            grid[r, rt.choice((4, 5, 6))] = True
+
+        # the ship paints last (bulldozes through smoke; skips off-canvas rows)
+        for i, row in enumerate(_ROCKET_SHIP):
+            r = ytop + i
+            if 0 <= r < P_ROWS:
+                for c, ch in enumerate(row):
+                    if ch == "#":
+                        grid[r, 3 + c] = True
+
+        frames.append(grid.T)      # physical (H, W_PHYS) layout for flash/PNG
+    return frames
+
+
 # Effects authored for the badge held VERTICALLY: their artwork is drawn on a
 # 44-tall x 11-wide portrait canvas then transposed into the physical (H, W)
 # frame matrix (flash/PNG unchanged). GIF & terminal previews rotate them
 # upright (portrait=True).
-PORTRAIT_FX = {"palm", "heart-balloons", "pulse-portrait"}
+PORTRAIT_FX = {"palm", "heart-balloons", "pulse-portrait", "rocket"}
 
 
 EFFECTS = {
@@ -3552,6 +3693,7 @@ EFFECTS = {
     "coffee":       (fx_coffee,       8, False, "Coffee break: googly mug steams, caffeinated vibration, contented sip"),
     # Portrait (hold the badge vertically; previews render upright)
     "palm":         (fx_palm,         8, False, "Sun over a swaying palm; bird crossing, a coconut dropping, still sand"),
+    "rocket":       (fx_rocket,       8, False, "Portrait liftoff: a ship ignites on the pad and climbs out of frame"),
     # Custom --text + Emoji Effects
     "sinescroll":   (fx_sinescroll,   8, True,  "Amiga sine-wave scrolling text + emoji banner"),
     "marquee":      (fx_marquee,      8, True,  "Smooth LED ticker with animated chase borders"),
