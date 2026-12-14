@@ -5057,10 +5057,6 @@ _SKT_LEG_K = 15                   # stance cadence cycles/loop (ODD -> seam)
 _SKT_ARM_K = 9                    # arm cadence cycles/loop (ODD -> seam)
 _SKT_LEAN_K = 13                  # upper-body lean cycles/loop (ODD -> seam)
 _SKT_HEAD_K = 11                  # head-check cadence (ODD -> seam)
-# trailing wind dashes: K-1 must vanish modulo the sweep period (4), so the
-# last frame holds the same streak position as the first -> seam stays exact.
-_SKT_WIND_K = 25
-_SKT_WIND_SWEEP = (0, 1, 2, 1)    # |delta| <= 1 px per frame, wraps back to 0
 
 def _skt_dx(col):
     """Signed leading-edge offset from the board column, in [-22, 21]."""
@@ -5110,33 +5106,37 @@ def _skt_board_row(dx, kind):
 # 4 rows and anchors at ``board_row - 4``.
 _SKT_DECK_FULL = "....#####...."            # abs 19..23
 _SKT_DECK_SLIVER = ".....###....."          # edge-on: a 3 px sliver
-_SKT_HEAD = (".....##......",               # rounded head top
-             ".....###.....")               # head + face, looking right
-_SKT_TORSO_OUT = ("..#######....",          # both arms flung wide (17..23)
-                  ".....###.....")          # narrow torso so the arms read
-_SKT_TORSO_BENT = (".....###.....",         # shoulders only, hands carried low
-                   "....#####....")         # torso widening into the hips
-_SKT_CROUCH_BODY = (".............",         # head dropped a row
-                    ".....##......",
-                    ".....###.....",
-                    "..#######....",         # arms dropped wide
-                    "....#####....",
-                    "....#...#....",         # knees fully bent
-                    ".....#.#.....")         # feet still welded to the deck
-_SKT_LEGS_A = ("....#...#....",              # knees bowed out over the trucks
-               ".....#.#.....",
-               ".....#.#.....")
-_SKT_LEGS_B = ("...#.....#...",              # wider, deeper stance
-               "....#...#....",
-               ".....#.#.....")
-_SKT_AIR_UP = ("..##.###.##..",              # arms thrown up over the head
-               ".....###.....",
-               "....#...#....",
-               ".....#.#.....")
-_SKT_AIR_OUT = (".....###.....",             # arms flung out for balance
-                "..#########..",
-                "....#...#....",
-                ".....#.#.....")
+# The figure (review: the skater read badly and the air pose had THREE
+# disconnected blobs floating at the top of the panel).  Every sprite below
+# is ONE connected component from its helmet down to its feet, and uses
+# every row it is given: no empty top row, no stray pixel, no hole.
+_SKT_HEAD = ("......##.....",                # helmet top, centred on the deck
+             ".....####....")                # head + face leaning forward
+_SKT_TORSO_OUT = ("...#######...",            # both arms flung wide, level
+                  ".....###.....")           # narrow torso so the arms read
+_SKT_TORSO_BENT = (".....###.....",          # shoulders level over the board
+                   "...#######...")          # hands carried low and wide
+_SKT_CROUCH_BODY = ("......##.....",         # head high, body folded under it
+                    ".....####....",         # head + face
+                    "...#######...",         # arms wide for balance
+                    "....######...",         # bent torso, one solid block
+                    "....##.#.....",         # thighs folded over the trucks
+                    ".....#.#.....",         # shins
+                    "....####.....")         # feet welded to the deck
+_SKT_LEGS_A = ("....##.##....",              # thighs bowed over the trucks
+               ".....#.#.....",              # shins
+               "....####.....")              # feet planted on the deck
+_SKT_LEGS_B = ("...##..##....",              # wider, deeper stance
+               "...#...#.....",              # shins splayed out
+               "...#######...")              # feet across the whole deck
+_SKT_AIR_UP = ("..#.......#..",              # hands thrown up high...
+               "..#..###..#..",              # ...forearms + head below them
+               "..#########..",              # shoulders tie it all together
+               ".....#.#.....")              # legs over the deck
+_SKT_AIR_OUT = (".....###.....",             # head, level with everything
+                "..#########..",             # arms flung out for balance
+                "....##.##....",             # thighs
+                ".....#.#.....")             # shins over the deck
 
 # landing dust: (row, abs col), drifting one px back per frame.  Rows 6/7 are
 # always clear of the obstacles (rows 8/9), so it can never merge into a box.
@@ -5247,10 +5247,6 @@ def _skt_layers(n, i):
         if dxs["rail"] == dx:
             body += list(_SKT_DUST_RAIL[dx])
 
-    # trailing wind dashes behind the board: an independent sweep that keeps
-    # the frame cadence (and therefore the median frame delta) alive
-    p = _SKT_WIND_SWEEP[((i * _SKT_WIND_K) // n) % 4]
-    body += [(4, 10 + p), (4, 11 + p), (5, 13 + p), (5, 14 + p)]
     return obst, body
 
 def fx_skate(n_frames, **_):
@@ -5283,8 +5279,10 @@ def fx_skate(n_frames, **_):
     move together and the deck stays "glued under the feet" 4 rows up at the
     peak.  The kickflip turns the deck through full -> edge-on sliver ->
     inverted (wheels above the deck) -> sliver -> full while it floats over
-    the rail.  Landing dust is keyed to dx (hence strictly periodic), and two
-    trailing wind dashes keep moving behind the board.
+    the rail.  Landing dust is keyed to dx (hence strictly periodic).
+    Review removed the stray trailing dashes that hung mid-air beside the
+    skater and the detached air-pose blobs: every figure sprite is now ONE
+    connected silhouette that uses the rows it is given.
 
     Loop math / seam
     ----------------
