@@ -5095,15 +5095,17 @@ _SKT_DECK_FULL = "....#####...."            # abs 19..23
 # every row it is given: no empty top row, no stray pixel, no hole.
 # DEFAULT stick figure with TWO actual legs (review: it didn't have 2), and
 # the rigid figure+board JUMPS the obstacles as before -- but the SHAPE
-# never changes: no roll, no kneel, no pose swaps.  7 rows so the rigid
-# stack (7 figure + deck + wheels) still fits the panel at the hop peak.
+# never changes: no roll, no kneel, no pose swaps.  The legs go STRAIGHT
+# down: the bottom leg row is the exact spread of the one above it (review:
+# don't spread them wider with every row).  7 rows so the rigid stack still
+# fits the panel at the hop peak.
 _SKT_STICK = (".....###.....",              # head, top
               ".....###.....",              # head, bottom
               "...#######...",              # straight arms (both)
               "......#......",              # spine, 1 px
               ".....###.....",              # hips (leg junction)
-              "....##.##....",              # TWO legs, gap in the middle
-              "...##...##...")              # feet, angled outward
+              ".....#.#.....",              # TWO legs straight down, gap
+              ".....#.#.....")              # same spread as above: straight
 
 def _skt_cells(art):
     """[(row, abs col)] for an ASCII sprite."""
