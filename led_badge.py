@@ -3515,7 +3515,7 @@ def fx_rocket(n_frames, **_):
     from the deck and climbs out of frame through a still starry sky.
 
     Layout (44 rows tall, 11 cols wide): pad deck + legs on the ground line,
-    a service tower with two gantry arms on the left, two clouds the ship
+    two clouds the ship
     passes, stars above, 5x8 ship centred nose-up (rows 32..39 when parked).
 
     Story arc, all as fractions of n_frames: park / vent (0 - 0.06), ignition
@@ -3524,14 +3524,14 @@ def fx_rocket(n_frames, **_):
 
     Loop math: ONE launch per loop, so the only discontinuity is the restart
     itself. Everything else agrees across the seam by construction - star
-    twinkle and the tower beacon run on INTEGER cycles with phases kept off
+    twinkle runs on INTEGER cycles with phases kept off
     their own thresholds, and both exhaust layers (side smoke, climb trail)
     decay to zero before u=1. That leaves the seam = the parked ship arriving
-    (25 px) against a median churn of ~15-28 (ratio < 1.7 at 30/48/120).
+    (25 px) against a median churn of ~18-30 (ratio < 1.4 at 30/48/120).
     Climb is a k**1.5 ramp: 42 rows over 0.82 of the loop peaks at 0.64
     px/frame at n_frames=120 - never more than 1px. Steady art (deck, legs,
-    ground, tower, clouds) is repainted AFTER the boiling smoke every frame,
-    so nothing solid ever stutters; only flame, smoke, trail and the beacon
+    ground line, clouds) is repainted AFTER the boiling smoke every frame,
+    so nothing solid ever stutters; only flame, smoke and trail
     are allowed to be alive.
     """
     IGNITE, LIFT, EXIT = 0.06, 0.16, 0.98   # timeline windows
@@ -3541,9 +3541,6 @@ def fx_rocket(n_frames, **_):
     pad[41:43, 3] = True                    # legs
     pad[41:43, 7] = True
     pad[43, :] = True                       # ground line
-    pad[34:44, 0] = True                    # service tower
-    pad[35, 0:3] = True                     # gantry arms reaching at the ship
-    pad[38, 0:3] = True
     for r, c in ((15, 6), (16, 5), (16, 6), (16, 7),      # clouds
                  (24, 2), (25, 1), (25, 2), (25, 3)):
         pad[r, c] = True
@@ -3570,9 +3567,9 @@ def fx_rocket(n_frames, **_):
                 continue
             grid[y, x] = True
 
-        # pressure venting / exhaust clouds boiling in the side lanes, then
+        # exhaust clouds boiling in the side lanes, then
         # the steady structure is painted back over it: smoke passes BEHIND
-        # the ground and the tower, it can never break them
+        # the ground, never through it
         d = 0.0
         if IGNITE <= u < LIFT:
             d = (u - IGNITE) / (LIFT - IGNITE)
@@ -3586,11 +3583,6 @@ def fx_rocket(n_frames, **_):
         grid |= pad
 
         ytop = int(round(nose_row(u)))
-
-        # tower beacon: 4 blinks per loop (integer cadence) with the blink
-        # window placed so frame 0 and frame n-1 boot the same way
-        if (u * 4 + 0.25) % 1.0 < 0.5:
-            grid[33, 0] = True
 
         if u >= IGNITE and ytop < P_ROWS and ytop + len(_ROCKET_SHIP) > 0:
             rr = random.Random(f * 7 + 3)
