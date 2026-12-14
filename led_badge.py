@@ -5623,9 +5623,10 @@ _TAN_STICK_TIP = _TAN_sprite((         # knocked over to the right, 5 x 7
 # hull (four rows, constant width), a 6 px turret box with vertical sides on
 # top of it, the gun on the turret's upper row reaching sprite col 16, a 3 px
 # cupola, and the track bar on the hull width (it no longer overhangs the
-# hull by 2-3 px per side).  The track row is blitted SOLID and its two
-# road-wheel notches are punched per frame (see _TAN_track_a): the whole
-# row keeps switching hole / no hole along the bar, as the review asked.
+# hull by 2-3 px per side).  The track row is DOTTED, drawn as a fixed
+# #.#.#.#.#.#.# perforation across the bar (holes at every even cell) --
+# static detail, no movement: the review asked for a dotted row and for
+# no extra animation on it.
 _TANK_LEVEL = _TAN_sprite((           # gun straight out to the right
     ".......###.......",
     "......###########",
@@ -5633,7 +5634,7 @@ _TANK_LEVEL = _TAN_sprite((           # gun straight out to the right
     "...#############.",
     "...#############.",
     "...#############.",
-    "...#############.",
+    "...#.#.#.#.#.#.#.",
 ))
 _TANK_ELEVATED = _TAN_sprite((        # gun stepped up-right, tip in row 0
     ".......###...####",
@@ -5642,7 +5643,7 @@ _TANK_ELEVATED = _TAN_sprite((        # gun stepped up-right, tip in row 0
     "...#############.",
     "...#############.",
     "...#############.",
-    "...#############.",
+    "...#.#.#.#.#.#.#.",
 ))
 
 _TANK_BURST_LEN = 5                   # explosion phases, fully windowed
@@ -5671,31 +5672,6 @@ def _TAN_tank_x(i, n):
     """Tank's column: same cosine, half the reach -- closes, then eases."""
     return _TAN_X0 + int(round(_TAN_TANK_A * 0.5 *
                                (1.0 - math.cos(2.0 * math.pi * i / float(n)))))
-
-
-_TAN_TRACK_X = 3                         # track bar: sprite col of its left end
-_TAN_TRACK_STATES = 13                   # bar width -> 13 phases = one full roll
-
-
-def _TAN_track_a(i, n):
-    """Track-bar notch phase: 0 .. 12, one full roll of the two holes.
-
-    The bar is 13 cells wide (sprite cols 3..15) and the two road-wheel
-    holes sit 6 cells apart; ``_a`` steps them ONE cell right every ~4-5
-    frames with wrap-around, so the whole row -- and ONLY that row, only
-    within the tank's span -- keeps switching hole / no hole / hole / no
-    hole (review request): it reads as wheels and track turning.
-
-    Seam: ``idx = (i * states * cycles // n) % states`` with integer
-    ``cycles = round(n / 52) >= 1``.  At i = n the stride hits a multiple
-    of ``states`` (13), so the phase is exactly 0 for ANY frame count --
-    frame n is picture-identical to frame 0, no parity guard.  Speed at
-    n = 120 (cycles = 2, stride = 26): one cell per ~4.6 frames =
-    0.22 col px/frame, far under the 1 px budget.
-    """
-    states = _TAN_TRACK_STATES
-    cycles = max(1, int(round(int(n) / float(states * 4))))
-    return (int(i) * states * cycles // int(n)) % states
 
 
 def fx_tank(n_frames, **_):
@@ -5728,10 +5704,9 @@ def fx_tank(n_frames, **_):
       pose -- the legs cannot flick across the loop point.
     * Motion at n = 120: shells step <= 0.7 px/frame (17 cols over 30
       frames), the man <= 0.11, the tank <= 0.05 -> nothing passes 1 px.
-    * Track notches: the pair of road-wheel holes rolls one cell across
-      the 13-cell bar every ~4.6 frames (phase = i*13*cycles//n % 13) --
-      only that row, only under the tank -- and at i = n the stride is a
-      multiple of 13 for any n, so the seam stays bit-exact.
+    * The dotted track row (#.#.#.# across the bar) is a constant part of
+      the sprite: identical cells frame to frame, it never moves or
+      flickers (review: no extra movement on that row).
     """
     n = int(n_frames)
     frames = _TAN_frames(n)
@@ -5815,17 +5790,6 @@ def fx_tank(n_frames, **_):
         _art = _TANK_ELEVATED if _elevated else _TANK_LEVEL
         _TAN_blit(f, _art, tank_x - (1 if _recoil else 0),
                   _TAN_ROWS - 1 - _art.shape[0])
-
-        # --- track bar: two road-wheel notches rolling along the row ------
-        # (punched AFTER the blit, only in the tank's track row and span --
-        # no other row and no other sprite is ever touched by this)
-        _a = _TAN_track_a(i, n)
-        _bx = tank_x - (1 if _recoil else 0)
-        for _c in (_TAN_TRACK_X + _a,
-                   _TAN_TRACK_X + ((_a + 6) % _TAN_TRACK_STATES)):
-            _x = _bx + _c
-            if 0 <= _x < _TAN_COLS:
-                f[_TAN_ROWS - 2, _x] = False
     return frames
 
 # ============================================================ 2: fx_moon ====
