@@ -2979,10 +2979,9 @@ def fx_glitch(n_frames, text=None, **_):
 def fx_peekaboo(n_frames, **_):
     """[GAG] Cute robot peek-a-boo: pops in from four edges and says "hi".
 
-    An 8x6 outline head (two eye dots, a speaker mouth, an antenna - drawn
-    upside down with the antenna dangling BELOW him when he hangs off the
-    CEILING, plus two 2px gripping hands on the floor/ceiling edge lines)
-    slides out
+    An 8x6 outline head (eye dots, a speaker mouth, an antenna - drawn upside
+    down with the antenna dangling BELOW him when he hangs off the CEILING,
+    plus two 2px gripping hands on the floor/ceiling edge lines) slides out
     from behind an edge, bobs once while its "hi" blinks in beside it, then
     slides back — and reappears from the NEXT side: left, top, right, bottom,
     touring all four sides/corners of the panel.
@@ -3005,11 +3004,15 @@ def fx_peekaboo(n_frames, **_):
     #  "hi" origin): an 8-wide head keeps 2 dark cells between each eye dot and
     #  its side wall (6 wide welded eyes to the walls and read as a slab), and
     #  every "hi" sits exactly 2 columns from the face - one constant gap.
+    # ...plus the speech connector: (line row, near column, far column) - a
+    # 2px horizontal tick sitting in the neutral gap with ONE dark column of
+    # air on each side, so the line touches neither the robot nor his "hi".
+    # "hi" moved 2px outward from the first pass to open that corridor.
     PEEKS = (
-        ("left",   3,  0, 0, -1, 8,  2, 10),
-        ("top",    0, 29, -1, 0, 8,  1, 16),
-        ("right",  4, 36, 0, +1, 8,  4, 23),
-        ("bottom", 5,  4, +1, 0, 6,  1, 14),
+        ("left",   3,  0, 0, -1, 8,  2, 12,  6,  9, 10),
+        ("top",    0, 29, -1, 0, 8,  1, 14,  2, 27, 26),
+        ("right",  4, 36, 0, +1, 8,  4, 21,  7, 34, 33),
+        ("bottom", 5,  4, +1, 0, 6,  1, 16,  7, 13, 14),
     )
     # Cadences in cycles/loop: integers keep every blink seam-exact, and they
     # scale with n_frames so the LED chatter keeps REAL-time speed (flash every
@@ -3033,6 +3036,26 @@ def fx_peekaboo(n_frames, **_):
             return dmax - (int((q - IN_END) / (HOLD_END - IN_END) * 4) % 2)
         return 1 + int((dmax - 1) * ((1.0 - q) / (1.0 - HOLD_END)) + 0.5)
 
+    def speech_seq(q):
+        """(1px tick, full 2px line, 'hi' shown) - the ONLY source of truth for
+        the speech beat, shared by the renderer and the seam search:
+
+        once he's out (the hold), frame 1 draws the connector 1px from his
+        side, frame 2 completes it to 2px, frame 3 the "hi" lands - and it then
+        stays completely static until he withdraws (user review: no flicker on
+        the text). hold_len counts the ACTUAL frames of one hold, so the beat
+        lands as 2 draw-on frames + text on the 3rd at any --frames >= 12; for
+        shorter holds everything snaps on together rather than the text never
+        arriving.
+        """
+        if not (IN_END <= q < HOLD_END):
+            return (False, False, False)
+        hold_len = (HOLD_END - IN_END) * n_frames / len(PEEKS)
+        if hold_len < 3:
+            return (True, True, True)
+        k = int(((q - IN_END) / (HOLD_END - IN_END)) * hold_len)
+        return (True, k >= 1, k >= 2)
+
     def phase_state(u, off):
         """Everything that draws the LEFT peek, as one seam-comparable tuple."""
         t = u * len(PEEKS) + off
@@ -3044,7 +3067,7 @@ def fx_peekaboo(n_frames, **_):
                 cut,                               # eyes are on in both frames
                 (int(u * EYE_C) % 4 == 3) and not cut,
                 int(u * FLASH_C) % 2 == 0,
-                0.29 <= q < HOLD_END - 0.015 and not (0.47 <= q < 0.50))
+                speech_seq(q))
 
     # Loop-offset: the seam sits inside the EXIT stretch (a monotone slide-back
     # without bob/hop), and instead of hand-deriving plateaus we SEARCH the
@@ -3065,7 +3088,8 @@ def fx_peekaboo(n_frames, **_):
         u = f / max(1, n_frames)
         t = u * len(PEEKS) + off           # seam sits mid-exit (smooth slide)
         q = t - math.floor(t)
-        _edge, fr0, fc0, dr, dc, dmax, hr, hc = PEEKS[int(math.floor(t)) % 4]
+        (_edge, fr0, fc0, dr, dc, dmax, hr, hc,
+         lrow, lnear, lfar) = PEEKS[int(math.floor(t)) % 4]
         d = depth_of(q, dmax)
 
         r0 = fr0 + (dmax - d) * dr
@@ -3113,10 +3137,13 @@ def fx_peekaboo(n_frames, **_):
             for gx in (c0 - 3, c0 - 2, c0 + 9, c0 + 10):
                 cells.add((edge_row, gx))
 
-        # "hi" blinks in for most of the hold, winking off before it leaves
-        hi_on = False
-        if 0.29 <= q < HOLD_END - 0.015:
-            hi_on = not (0.47 <= q < 0.50)   # one short dip, then it darts off
+        # speech beat (see speech_seq): connector draws on over 2 frames...
+        tick, line2, hi_on = speech_seq(q)
+        if tick:
+            cells.add((lrow, lnear))
+        if line2:
+            cells.add((lrow, lfar))
+        # ...then "hi" appears on the hold's 3rd frame, dead steady 'til exit
         if hi_on:
             for rr in range(HI_HI):
                 for cc in range(HI_W):
