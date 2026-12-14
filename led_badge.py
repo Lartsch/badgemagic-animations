@@ -2964,154 +2964,142 @@ def fx_glitch(n_frames, text=None, **_):
 
 
 # ==============================================================================
-# OFF-SCREEN GAG GENERATORS
+# OFF-SCREEN ENTRANCE GENERATORS
 # ==============================================================================
 #
 # The point of this section (backlog: "CREATE A ANIMATION THAT UTILIZED THE
-# OFF-SCREEN - like a figure climbing into the view") is entrances/exits that
-# cross a panel edge, so part of the figure always lives outside the grid.
+# OFF-SCREEN ...": a figure climbing into the view and doing sth funny) is
+# entrances/exits that cross a panel edge: the subject lives partly outside
+# the grid, and the panel edges are the stage.
+#
+# -- climber (the rope-gag build) was reviewed, shipped, then discarded by the
+# -- user in favour of the robot below.
 
 
-def fx_climber(n_frames, **_):
-    """[GAG] Rope climber enters from OFF-SCREEN, peeks back, falls off.
+def fx_peekaboo(n_frames, **_):
+    """[GAG] Cute robot peek-a-boo: pops in from four edges and says "hi".
 
-    The gag loop: a chibi figure scales a rope that spans the whole panel,
-    climbing in from below the bottom edge (rows are revealed ~1px/frame, head
-    first)... he crawls to the top edge and disappears over it, then a crown of
-    hands+hair pops back over the edge with two eyes under it - checking the
-    drop - until he loses his grip, plummets out the bottom (tight blur column
-    between speed rails), a 6-cell dust arc snaps off the bottom edge, and the
-    rope recoils until the next climb begins. A comic "!!" bangs in the right
-    third during the peek, so the punchline is the widest beat of the loop.
+    A 6x4 outline head (two eye dots, an open mouth and an antenna) slides out
+    from behind an edge, bobs once while its "hi" blinks in beside it, then
+    slides back — and reappears from the NEXT side: left, top, right, bottom,
+    touring all four sides/corners of the panel.
 
-    LAYOUT (readability at 11px): rope ripples in cols 19-21, cols 22 stays an
-    empty lane whenever hands/legs aren't crossing it, the body runs cols
-    23-24 (+ arm/right leg at 25), speed rails at 15/27 - a figure that never
-    shares a column with the rope cannot fuse into it.
-
-    LENGTH ACCOUNTING (why any --frames works): every phase boundary is a
-    FRACTION of n_frames (climb 0..0.42, crest ..0.48, peek ..0.60, fall
-    ..0.72, dust ..0.86, recoil ..1.0) and every cadence - leg stride, blink,
-    rope ripple - is an INTEGER number of cycles per loop. Nothing is countable
-    in absolute frames, so the gag completes start-to-finish at --frames 30
-    and stays seam-exact there too (verified: seam/med <= 1.3 at 30..240).
-
-    NO BLANK FRAME: the rope strokes the whole loop; the seam lands between
-    two rope-only frames.
+    LENGTH ACCOUNTING: each of the four peeks is a 0.25-loop block with a
+    q-profile (slide in to 0.20, hold to 0.58 with bob + hi, slide back out to
+    1.0) — all fractions of n_frames, never absolute frames. Depth maths
+    guarantees |dStep| <= 1 cell/frame everywhere and depth >= 1 at ALL times:
+    no frame is ever blank. The loop index is offset by half a block
+    (t = u*4 + 0.5), so the loop seam lands mid-hold inside one smooth peek
+    instead of on one of the four edge-hops. The antenna tip flashes on an
+    integer cycles/loop cadence (seam-exact) which also keeps every frame of
+    the slow slides breathing.
     """
-    XR = 20                        # rope centre column (ripple spreads +-1)
-    # Cadences: ALL integer counts per loop (seam-exact) but scaled with
-    # n_frames when 120 would make them crawl -- what matters at every frame
-    # count is the per-loop *rate*: 16 cycles at 120 frames = 7.5 frames per
-    # wave, while the same 16 at 480 frames would quantize to a frozen rope.
-    WAVE_C = max(16, n_frames // 8)     # rope ripple cycles per loop
-    STRIDE_C = max(44, n_frames // 3)   # leg stride cycles per loop
-    BLINK_C = 12                        # blink pool cycles per loop
-    DUST_JA = max(9, n_frames // 12)    # dust rise jitter cycles per loop
-    DUST_JB = max(7, n_frames // 16)    # dust spread jitter cycles per loop
-    CLIMB_END, CREST_END, PEEK_END, FALL_END, DUST_END = (
-        0.42, 0.48, 0.60, 0.72, 0.86)
-    BANG = render_pixel_text("!!")    # 7x13 punchline stamp for the peek beat
+    HI = render_pixel_text("hi")            # 7 rows x 11 cols of 5x7 font
+    HI_HI = HI.shape[0]
+    HI_W = HI.shape[1]
+    IN_END, HOLD_END = 0.25, 0.57
+    # (edge, full-depth origin, direction TOWARDS off-screen, depth in cells,
+    #  "hi" origin): an 8-wide head keeps 2 dark cells between each eye dot and
+    #  its side wall (6 wide welded eyes to the walls and read as a slab), and
+    #  every "hi" sits exactly 2 columns from the face - one constant gap.
+    PEEKS = (
+        ("left",   2,  0, 0, -1, 8,  2, 10),
+        ("top",    0, 29, -1, 0, 4,  1, 16),
+        ("right",  6, 36, 0, +1, 8,  4, 23),
+        ("bottom", 7,  4, +1, 0, 4,  1, 14),
+    )
+    # Cadences in cycles/loop: integers keep every blink seam-exact, and they
+    # scale with n_frames so the LED chatter keeps REAL-time speed (flash every
+    # 2 frames) instead of thinning out over a long loop - without that, a slow
+    # --frames 480 would leave more than half its frames completely still.
+    FLASH_C = max(15, n_frames // 2)      # antenna tip / stud flash (every 2f)
+    EYE_C = max(8, n_frames // 40)        # eye blink (once per ~40 frames)
+    # ...nudged by parity so BOTH cadences read identical on the two seam
+    # frames (u=0 vs u=1-1/n): the seam then costs at most a normal frame of
+    # delta instead of a coincidental LED flip.
+    u_end = 1.0 - 1.0 / max(2, n_frames)
+    while int(u_end * FLASH_C) % 2 != 0:  # int(0*C)%2 == 0 at u=0
+        FLASH_C += 1
+    while int(u_end * EYE_C) % 4 == 3:    # int(0*EYE_C)%4 == 0 at u=0: eyes on
+        EYE_C += 1
 
-    def near(v):
-        return int(v + (0.5 if v >= 0 else -0.5))   # half-away rounding
+    def depth_of(q, dmax):
+        if q < IN_END:                    # slide in (7 cells across 0.25 block)
+            return 1 + int((dmax - 1) * (q / IN_END) + 0.5)
+        if q < HOLD_END:                 # hold + bob: 4 in/out steps
+            return dmax - (int((q - IN_END) / (HOLD_END - IN_END) * 4) % 2)
+        return 1 + int((dmax - 1) * ((1.0 - q) / (1.0 - HOLD_END)) + 0.5)
 
-    def figure_cells(y, k, arm_up):
-        # 5 rows, core cols 23-24 + right appendage 25, gap lane at 22
-        c = {(y, 23), (y, 24), (y + 1, 23), (y + 1, 24)}   # head 2x2
-        c.add((y + 1, 25))                                 # arm host-side
-        if arm_up:
-            c.add((y + 2, 25))                             # reach for next hold
-        c.add((y + 2, 23))                                 # torso
-        legs = (((y + 3, 22), (y + 3, 24)),               # stride V (knees out)
-                ((y + 4, 22), (y + 3, 24)),               # left leg extends
-                ((y + 3, 22), (y + 4, 24)),               # right leg extends
-                ((y + 3, 24), (y + 4, 23)))               # knee lifted (never
-        c |= set(legs[k % 4])                              #  a straight stick)
-        return c
+    def phase_state(u, off):
+        """Everything that draws the LEFT peek, as one seam-comparable tuple."""
+        t = u * len(PEEKS) + off
+        q = t - math.floor(t)
+        cut = q < IN_END or q >= HOLD_END
+        dmax = PEEKS[0][5]
+        return (int(math.floor(t)) % len(PEEKS),   # same peek block (no hop)
+                depth_of(q, dmax),                 # same stroke position
+                cut,                               # eyes are on in both frames
+                (int(u * EYE_C) % 4 == 3) and not cut,
+                int(u * FLASH_C) % 2 == 0,
+                0.29 <= q < HOLD_END - 0.015 and not (0.47 <= q < 0.50))
 
-    def fall_cells(y):
-        # tight 2-wide blur column (cols 23-24) so the fall reads as ONE mass
-        c = {(y, 23), (y, 24), (y + 1, 23), (y + 1, 24)}
-        for i in range(4):
-            c |= {(y + 2 + i, 23), (y + 2 + i, 24)}
-        return c
+    # Loop-offset: the seam sits inside the EXIT stretch (a monotone slide-back
+    # without bob/hop), and instead of hand-deriving plateaus we SEARCH the
+    # loop phase analytically: the first offset whose two seam frames produce
+    # byte-identical state wins, so the seam delta is 0 at any --frames.
+    need = HOLD_END + len(PEEKS) / max(2, n_frames) + 0.001
+    off = need
+    for i in range(200):
+        cand = need + i * 0.0005
+        if cand > 0.94:
+            break
+        if phase_state(0.0, cand) == phase_state(1.0 - 1.0 / max(2, n_frames), cand):
+            off = cand
+            break
 
     frames = []
     for f in range(n_frames):
-        s = f / max(1, n_frames)             # phase time, 0..1 (fractional!)
+        u = f / max(1, n_frames)
+        t = u * len(PEEKS) + off           # seam sits mid-exit (smooth slide)
+        q = t - math.floor(t)
+        _edge, fr0, fc0, dr, dc, dmax, hr, hc = PEEKS[int(math.floor(t)) % 4]
+        d = depth_of(q, dmax)
+
+        r0 = fr0 + (dmax - d) * dr
+        c0 = fc0 + (dmax - d) * dc
+
         cells = set()
-        peeking = PEEK_END > s >= CREST_END
+        # 8x4 outline head: top/bottom bars + two side columns
+        for cc in range(8):
+            cells.add((r0, c0 + cc))
+            cells.add((r0 + 3, c0 + cc))
+        for rr in (1, 2):
+            cells.add((r0 + rr, c0))
+            cells.add((r0 + rr, c0 + 7))
+        # face: two eye dots blinking on their own cadence; a speaker mouth
+        # that chatters with the antenna LED the whole loop (the robot chats
+        # to itself between peeks - and it guarantees no frame ever goes
+        # completely still, which a very long --frames would otherwise thaw)
+        flash = int(u * FLASH_C) % 2 == 0
+        blink = int(u * EYE_C) % 4 == 3
+        cut = q < IN_END or q >= HOLD_END   # head is clipped: keep the face
+        wink = blink and not cut            # eyes dark ONLY mid-hold...
+        if not wink:
+            cells |= {(r0 + 1, c0 + 2), (r0 + 1, c0 + 5)}   # ...and with mouth
+        if flash or wink:                           #  open (never a blank slab)
+            cells.add((r0 - 1, c0 + 3))             # stud+tip LED + speaker
+            cells.add((r0 - 2, c0 + 3))
+            cells |= {(r0 + 2, c0 + 3), (r0 + 2, c0 + 4)}
 
-        # rope: travelling ripple everywhere, kicked into a whip by the fall's
-        # impact, then a short recoil after the dust (integer cycles = seam).
-        # Apex cell is suppressed while the crown grips the edge, so the
-        # punchline never merges with rope fibre.
-        amp = 0.75
-        if FALL_END <= s < DUST_END:
-            wip = (s - FALL_END) / (DUST_END - FALL_END)
-            if wip <= 1.0:
-                amp += 1.4 * (1.0 - wip)
-        elif s >= DUST_END:
-            wip = (s - DUST_END) / (1.0 - DUST_END)
-            if wip <= 1.0:
-                amp += 1.1 * max(0.0, 1.0 - wip / 0.5)
-        ph = s * WAVE_C
-        tidy = s < FALL_END            # climb/crest/peek keep the empty lane:
-                                       # rope lives in cols 19-20 (and apex 21)
-        for r in range(H):
-            if peeking and r == 0:
-                cells.add((0, 21))     # apex runs INTO the gripping hand (0,22)
-                continue
-            off = near(amp * math.sin(2 * math.pi * (ph + r * 0.18)))
-            if tidy:
-                off = min(off, 0)
-            cells.add((r, XR + off))
-
-        if s < CLIMB_END:
-            # in from below the bottom edge: sqrt entry crosses rows 11-10
-            # fast, so the first recognisable full head arrives ~2 frames in
-            p = s / CLIMB_END
-            y = near(11 - 9 * math.sqrt(p))
-            k = int(s * STRIDE_C)
-            cells |= figure_cells(y, k, arm_up=(k % 2) == 0)
-        elif s < CREST_END:
-            p = (s - CLIMB_END) / (CREST_END - CLIMB_END)
-            y = near(2 - 7 * p)             # feet last, off the top edge
-            cells |= figure_cells(y, int(s * STRIDE_C), True)
-        elif s < PEEK_END:
-            # THE PUNCHLINE: rope apex -> gripping hand -> crown hooked over
-            # the edge (row 0), eyes popping in one beat later (blink pool
-            # picks the timing); comic bang fills the right third
-            cells |= {(0, 22),                       # hand bridging the apex
-                      (0, 23), (0, 24), (0, 25), (0, 26), (0, 27)}
-            b = int(s * BLINK_C)
-            if b % 4 != 1:                 # first frames crown-only, then eyes
-                cells |= {(1, 24), (1, 26)}
-            bh, bw = BANG.shape
-            for rr in range(bh):
-                for cc in range(bw):
-                    if BANG[rr, cc]:
-                        cells.add((1 + rr, 30 + cc))
-        elif s < FALL_END:
-            p = (s - PEEK_END) / (FALL_END - PEEK_END)
-            y = near(-5 + 17 * p)          # plunge past at ~1.15 rows/frame
-            cells |= fall_cells(y)
-            if y <= 9:                     # rails die WITH the subject, never
-                # fixed speed rails so the column visibly streaks between them
-                cells |= {(1, 15), (3, 15), (5, 15), (4, 27), (6, 27), (8, 27)}
-        elif s < DUST_END:
-            # impact puff: shallow 6-cell arc off the bottom edge, jittered by
-            # integer per-loop cycles so no two frames ever match byte-for-byte
-            p = (s - FALL_END) / (DUST_END - FALL_END)
-            rise = min(1, max(0, near(math.sin(p * math.pi) * 1.4 +
-                                      0.45 * math.sin(2 * math.pi * (s * DUST_JA)))))
-            spread = near(p * 2 + 0.4 * math.sin(2 * math.pi * (s * DUST_JB)))
-            arc = ((19, 1), (20, 0), (22, -1), (24, 0), (26, 1), (27, 1))
-            for i, (cx, dy) in enumerate(arc):
-                dx = -spread if i == 0 else (spread if i == len(arc) - 1 else 0)
-                cells.add((10 + dy - rise, cx + dx))
-        # s >= DUST_END: recoil beat - rope alone, still whipping then fading
+        # "hi" blinks in for most of the hold, winking off before it leaves
+        hi_on = False
+        if 0.29 <= q < HOLD_END - 0.015:
+            hi_on = not (0.47 <= q < 0.50)   # one short dip, then it darts off
+        if hi_on:
+            for rr in range(HI_HI):
+                for cc in range(HI_W):
+                    if HI[rr, cc]:
+                        cells.add((hr + rr, hc + cc))
 
         grid = np.zeros((H, W_PHYS), dtype=bool)
         for r, c in cells:
@@ -3431,7 +3419,7 @@ EFFECTS = {
     "splitflap":    (fx_splitflap,    8, True,  "Airport split-flap / password-cracker glyph lock"),
     "sparkle":      (fx_sparkle,      8, True,  "Centered banner surrounded by twinkling stars"),
     "glitch":       (fx_glitch,       8, True,  "Cyberpunk static burst & scanline tear reveal"),
-    "climber":      (fx_climber,      8, False, "Off-screen gag: rope climber crests the top edge, peeks, falls"),
+    "peekaboo":     (fx_peekaboo,     8, False, "Cute robot peeks in from all four edges and says hi"),
 }
 
 

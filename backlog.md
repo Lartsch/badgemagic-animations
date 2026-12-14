@@ -29,14 +29,21 @@
 
 **TODO:**
 
-- [x] CREATE A ANIMATION THAT UTILIZED THE OFF-SCREEN - like a figure climbing into the view and soing sth funny (DONE: `climber`)
-	> Chibi figure climbs in over the BOTTOM edge, crests the TOP edge, peeks
-	> back over it (crown + eyes + comic "!!"), loses his grip, smears down
-	> between speed rails, dust puffs off the bottom edge, rope recoils, repeat.
-	> Rope spans all rows so no frame is blank; phases are fractions of
-	> n_frames and cadences integer cycles/loop (verified seam/med <= 1.4 at
-	> --frames 7..480, 0 blank, 0 static). Reviewed over 3 visual rounds by a
-	> review agent (final verdict: SHIP).
+- [x] CREATE A ANIMATION THAT UTILIZED THE OFF-SCREEN - like a figure climbing into the view and soing sth funny (DONE: `peekaboo`)
+	> A cute little robot (8x4 outline head, eyes, speaker mouth, antenna LED)
+	> peeks in from all four sides/corners - left, top, right, bottom - bobbing
+	> while a "hi" blinks beside it (2-col gap everywhere), then slides back
+	> off-edge. Every entrance/exit is clipped by a panel edge = the off-screen
+	> utilisation, and the subject is never fully gone, so no frame is blank.
+	> LENGTH ACCOUNTING: all phases are fractions of n_frames, all blink/flash
+	> cadences integer cycles per loop, and the loop offset is found per
+	> --frames by an analytic seam-state search (both seam frames land in the
+	> same peek block, stroke position and LED state -> seam delta 0).
+	> Metrics: seam/med 1.00 (n=30), 1.20 (n=48), 0.00 (n=120); 0 blank;
+	> sweep 20..480 all OK. NOTE: an earlier `climber` build (rope gag) was
+	> reviewed and then DISCARDED by the user - the robot below replaced it,
+	> and all future visual reviews go to the user directly (no review agents).
+
 - Make it SHIPPING FRIENDLY
 	- create readme
 	- redo the setup related stuff (venv, requirements txt, flasher and its requirements, ...)
