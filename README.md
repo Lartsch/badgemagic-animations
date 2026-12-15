@@ -66,9 +66,17 @@ passwordless flashing lives inside that repo:
 `99-led-badge-44x11.rules`).
 
 ```bash
-venv/bin/python led_badge.py plasma fire matrix --flash   # up to 8 slots
-venv/bin/python led_badge.py all --playlist --flash        # one merged slot
+# separate slots: the badge switches between them with its own mode
+venv/bin/python led_badge.py plasma fire matrix --flash
+
+# ONE merged slot: same byte budget, but the effects play back-to-back
+# in order as a single sequence
+venv/bin/python led_badge.py plasma fire --playlist --flash
+
+# flashing 'all' works but is generally not recommended: with the whole
+# budget spread across 68 effects, every single one drops to 15 frames
 ```
+
 
 **Flashing trouble?** USB/serial quirks are the flasher's domain: check
 [github.com/fossasia/led-name-badge-ls32](https://github.com/fossasia/led-name-badge-ls32)
