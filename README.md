@@ -137,6 +137,8 @@ bytes damages the display! Nothing written."*
 
 ## The effect gallery
 
+All GIFs live in the [`previews/`](previews/) folder.
+
 <!-- BEGIN GENERATED: EFFECTS -->
 
 ### Landscape
