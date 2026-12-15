@@ -40,10 +40,15 @@ cd badgemagic-animations
 chmod +x setup.sh
 ./setup.sh
 
-venv/bin/python led_badge.py --list          # every effect + text/notes info
-venv/bin/python led_badge.py plasma --preview # in-terminal animated preview
+venv/bin/python led_badge.py --list           # every effect + text/notes info
+venv/bin/python led_badge.py plasma --preview # plays the animation in your terminal
+venv/bin/python led_badge.py all --preview    # ...every effect, back-to-back
 venv/bin/python led_badge.py starfield --gif --frames 120 --outdir out
 ```
+
+`all` just stands in for every effect name; `--preview` runs a now-playing
+box in the terminal — controls: `SPACE` pause/resume · `n` or `.` / `b` or
+`,` step frames while paused · `q` next effect · `Ctrl+C` cancel.
 
 `setup.sh` creates `./venv` and installs **everything that has to run** — the
 engine's `numpy`/`Pillow` *and* the flash tool's `pyusb`/`pyserial` — clones
