@@ -31,41 +31,59 @@ USB flashing.
 
 ## Quick start
 
+Prerequisites: `git`, `python3` (with `venv` support — on Debian/Ubuntu:
+`sudo apt install git python3-venv`).
+
 ```bash
 git clone https://github.com/Lartsch/badgemagic-animations.git
 cd badgemagic-animations
-
-# dependencies: numpy + Pillow (any python >= 3.8)
-python3 -m venv venv
-venv/bin/pip install -r requirements.txt
+chmod +x setup
+./setup
 
 venv/bin/python led_badge.py --list          # every effect + text/notes info
 venv/bin/python led_badge.py plasma --preview # in-terminal animated preview
 venv/bin/python led_badge.py starfield --gif --frames 120 --outdir out
 ```
 
-(Any python with `numpy` + `Pillow` works — paths are discoverable, see the
-flags below.)
+`setup` creates `./venv` and installs **everything that has to run** — the
+engine's `numpy`/`Pillow` *and* the flash tool's `pyusb`/`pyserial` — clones
+the FOSSASIA flash tool into `./led-name-badge-ls32/`, verifies both paths
+resolve, and offers the udev rule for passwordless flashing.
+
+> **Linux only (for now):** `setup` is a bash script and follows the Linux
+> path (paths, `venv`, `udev`). It should work on Windows too with minor
+> adjustments — the steps are identical and dependency-free; just do them by
+> hand following the script (`venv`, `pip install -r requirements.txt`, clone
+> the flasher, point `--flasher` at it), or run it under Git Bash / WSL
+> first and adjust what complains.
+
+Prefer it manual? Every step is linear in the `setup` script and
+`led_badge.py` merely discovery-searches those locations (`--python` /
+`--flasher` flags, `$LED_BADGE_PYTHON` / `$LED_BADGE_FLASHER`,
+`./venv` + `./led-name-badge-ls32`, then the classic sibling layout) — do it
+how you like, the script shows where.
 
 ## Flashing the badge
 
 Flashing uses the upstream FOSSASIA flash tool, which is *referenced, not
-vendored*:
-
-```bash
-# once, next to this repo (or inside it):
-git clone https://github.com/fossasia/led-name-badge-ls32
-# udev rule so the badge is writable without root:
-sudo cp led-name-badge-ls32/99-led-badge-44x11.rules /etc/udev/rules.d/
-sudo udevadm control --reload && sudo udevadm trigger
-```
-
-Then:
+vendored* — `./setup` already cloned it into `./led-name-badge-ls32/` and
+`led_badge.py` finds it there (manual layout: clone it next to this repo, or
+point `--flasher` / `$LED_BADGE_FLASHER` at it; the udev rule for
+passwordless flashing lives inside that repo:
+`99-led-badge-44x11.rules`).
 
 ```bash
 venv/bin/python led_badge.py plasma fire matrix --flash   # up to 8 slots
 venv/bin/python led_badge.py all --playlist --flash        # one merged slot
 ```
+
+**Flashing trouble?** USB/serial quirks are the flasher's domain: check
+[github.com/fossasia/led-name-badge-ls32](https://github.com/fossasia/led-name-badge-ls32)
+first — its README and issue tracker cover device-permission errors,
+`udev` rules, drivers, method selection (`hidapi`/`libusb`/`serial`) and
+recovery. This tool only builds the bitmap and drives that script's CLI, so
+"badge not found / permission denied / device not writable" questions live
+there (search past issues before asking).
 
 `--flash` auto-budgets `--frames` so the payload fits the badge's 8 KB flash
 (66 B/frame shared across all slots) and reports headroom before writing.

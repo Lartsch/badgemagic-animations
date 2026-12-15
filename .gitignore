@@ -4,3 +4,5 @@ out_badge/
 backlog.md
 previews/*.png
 README.preview.html
+led-name-badge-ls32/
+venv/

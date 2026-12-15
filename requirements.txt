@@ -1,2 +1,10 @@
+# engine deps
 numpy>=1.21
 Pillow>=9.0
+
+# flash-tool (fossasia/led-name-badge-ls32) write methods -- the venv that
+# runs led_badge.py must also be able to run its flasher:
+pyusb>=1.2          # libusb method -- works without extra native packages
+pyserial>=3.5       # serial/COM method
+# pyhidapi is attempted by ./setup separately: it works without extra native
+# packages too, but *uses* the libhidapi shared library at runtime.
