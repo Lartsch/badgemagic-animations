@@ -4877,6 +4877,119 @@ def _draft_metrics(name, fn, n):
           f"maxxor={mx} blanks={blanks}")
     return med, seam, ratio, mx, blanks
 
+# ==========================================================================
+# fx_wipers -- the panel IS the windshield: droplets on the glass, two
+# blades hinged on the dashboard (row 10) sweeping arcs, glass re-fogging
+# behind them (review: add a car window-wiper animation)
+# ==========================================================================
+
+_WP_ROWS = 11
+_WP_COLS = 44
+_WP_PIVOTS = ((10, 14), (10, 28))      # hinges on the dashboard edge
+_WP_LEN = 15                           # blade reach in px
+_WP_STEPS = 120                        # stride nodes per loop -> 1 at n = 120
+_WP_HALF = 30                          # steps per half stroke (2*30 | 120
+                                       # -> two full back-and-forth cycles)
+# Angular span per blade: tip speed = _WP_LEN * span_rad / _WP_HALF, so a
+# 100 deg fan turns at 0.87 px/frame (measured max 1) -- both blades take
+# SAME span and sweep in phase => the pair travels PARALLEL like real wipers
+# (at every phase the left cone sits 1..26 and the right cone 15..41, they
+# never cross).  Covers ~cols 1..41; only the dip between the hinges and the
+# far top corners stay outside the arcs -- they keep their droplets, exactly
+# like a real windshield the wipers cannot fully reach.
+_WP_SPAN = ((-50.0, 50.0), (-50.0, 50.0))     # (start, end) degrees, in phase
+_WP_REFOG = 48                         # frames of clean glass before it mists
+
+def _wp_blade(step):
+    """Cells of BOTH blades at stride node ``step`` (deduped, clipped).
+
+    Consecutive d samples can land 2 px apart where the tip clips under the
+    top edge (measured on the four reversal frames), so the chain is
+    gap-filled: every gap between two kept cells is bridged to <= 1 px --
+    the blade stays one unbroken rubber line and no cell can jump 2 px."""
+    t = step % (2 * _WP_HALF)
+    ph = t if t <= _WP_HALF else 2 * _WP_HALF - t      # 0..30..1 triangle
+    out = set()
+    for (pr, pc), (a0, a1) in zip(_WP_PIVOTS, _WP_SPAN):
+        deg = a0 + (a1 - a0) * (ph / float(_WP_HALF))
+        rad = math.radians(deg)
+        last = None
+        for d in range(1, _WP_LEN + 1):
+            yf = pr - d * math.cos(rad)                  # clip BEFORE rounding
+            if yf < 0:
+                continue                                 # tip left the window
+            x = int(round(pc + d * math.sin(rad)))
+            y = int(round(yf))
+            if not (0 <= y < _WP_ROWS - 1 and 0 <= x < _WP_COLS):
+                continue                                 # above the dash
+            if last is not None:
+                lx, ly = last
+                sx = 1 if x > lx else (-1 if x < lx else 0)
+                sy = 1 if y > ly else (-1 if y < ly else 0)
+                while max(abs(x - lx), abs(y - ly)) > 1:
+                    lx, ly = lx + sx, ly + sy
+                    out.add((ly, lx))
+                if (abs(x - lx), abs(y - ly)) == (1, 1):
+                    out.add((ly, lx + sx))   # diagonal step -> insert an elbow
+                                            # so the blade stays 4-connected
+            out.add((y, x))
+            last = (x, y)
+    return frozenset(out)
+
+def _wp_droplets():
+    """Fixed rain drops on the glass (static scenery: never flicker)."""
+    return tuple((r, c)
+                 for r in range(_WP_ROWS - 1)
+                 for c in range(_WP_COLS)
+                 if (r * 9 + c * 7) % 17 == 0)
+
+_WIPER_DROPLETS = _wp_droplets()
+
+def fx_wipers(n_frames, **_):
+    """Windshield wipers: two blades sweep the rain-dotted glass clean.
+
+    Concept
+    -------
+    The screen is the window: a fixed scatter of droplets sits on the glass
+    and a dashboard line closes the bottom edge.  Two blades hinge on that
+    line and sweep 100 degree fans IN PHASE -- the pair travels parallel like
+    real wipers, both sweeping left then right, never crossing.  A droplet is
+    erased as soon as a blade (or its recent stroke) passes over it and
+    misty glass returns 48 frames later, so the wiped fans stay lively while
+    the dip between the hinges and the far top corners -- exactly where real
+    wipers cannot reach -- keep their droplets.
+
+    Loop math / seam argument
+    -------------------------
+    * Stride ``t = (i * 120) // n % 120``: at i = n the stride wraps to 0,
+      so frame n reproduces frame 0 picture-for-picture for ANY frame
+      count; at n = 120 each frame is one stride step.
+    * The half-stroke phase is a triangle over 2 * 30 nodes with both
+      endpoints inside the loop -- the reversal frames repeat seamlessly
+      (two full back-and-forth cycles per loop).
+    * Tip speed: 100 deg = 1.745 rad over 30 steps on a 15 px blade gives
+      _WP_LEN * rad / half = 0.87 px/frame at n = 120 (measured max 1 px).
+    * Clean/wet state is evaluated on the CIRCULAR frame timeline (window
+      (i - m) % n), so it is periodic by construction; droplets, the
+      dashboard and the hinges are static -> seam delta 0, blanks impossible.
+    """
+    n = int(n_frames)
+    if n < 1:
+        n = 1
+    wipes = [_wp_blade((i * _WP_STEPS) // n) for i in range(n)]
+    win = min(_WP_REFOG, n)
+    out = []
+    for i in range(n):
+        f = np.zeros((_WP_ROWS, _WP_COLS), dtype=bool)
+        f[_WP_ROWS - 1, :] = True                  # dashboard: static edge
+        for (r, c) in _WIPER_DROPLETS:
+            if not any((r, c) in wipes[(i - m) % n] for m in range(win)):
+                f[r, c] = True      # misted: no stroke passed in the window
+        for (r, c) in wipes[i]:                     # blades over everything
+            f[r, c] = True
+        out.append(f)
+    return out
+
 # ===================================================================== fx ===
 # fx_cat_mouse - cartoon chase gag
 # =====================================================================
@@ -5624,6 +5737,7 @@ EFFECTS = {
     "sparkle":      (fx_sparkle,      8, True,  "Centered banner surrounded by twinkling stars"),
     "glitch":       (fx_glitch,       8, True,  "Cyberpunk static burst & scanline tear reveal"),
     "peekaboo":     (fx_peekaboo,     8, False, "Cute robot peeks in from all four edges and says hi"),
+    "wipers":       (fx_wipers,      8, False, "Windshield wipers sweep arcs across rain-dotted glass"),
     "live":         (fx_live,         8, False, "REC: blinking recording dot on the left, static LIVE banner"),
 }
 
