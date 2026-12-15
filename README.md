@@ -189,7 +189,7 @@ venv/bin/python gen_previews.py --only fire   # just one effect (repeatable)
 venv/bin/python gen_previews.py --skip-render # gallery markup only
 ```
 
-and commit `led_badge.py` + `previews/*.gif` + the README block together —
+and commit `led_badge.py` + `previews/*.gif` + `previews/png/*.png` + the README block together —
 the gallery can never drift from the code it documents.
 
 ## Repository layout
@@ -198,7 +198,7 @@ the gallery can never drift from the code it documents.
 led_badge.py     the engine: font, every effect, preview/GIF/flash pipeline
 setup.sh         one-command installer (venv + deps + flasher clone)
 gen_previews.py  renders previews/<effect>.gif for all effects + syncs README
-previews/        generated GIF gallery (never hand-edit)
+previews/        generated GIF gallery + previews/png/ flash spritesheets
 requirements.txt numpy, Pillow, pyusb, pyserial
 ```
 

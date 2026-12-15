@@ -49,7 +49,12 @@ def gallery_groups():
 
 
 def render_all(names, frames, outdir):
+    """GIF per effect -> previews/<name>.gif (upright for portrait), plus the
+    PNG spritesheet -> previews/png/<name>.png (review: the exact bitmap the
+    badge receives, in its own subdirectory so GIFs stay at the top level)."""
     os.makedirs(outdir, exist_ok=True)
+    pngdir = os.path.join(outdir, "png")
+    os.makedirs(pngdir, exist_ok=True)
     for i, name in enumerate(names, 1):
         fn, _, _, desc = L.EFFECTS[name]
         print(f"[{i:2d}/{len(names)}] {name:<18}", end=" ", flush=True)
@@ -57,6 +62,7 @@ def render_all(names, frames, outdir):
         portrait = name in L.PORTRAIT_FX
         path = os.path.join(outdir, f"{name}.gif")
         L.save_gif(fr, path, portrait=portrait)
+        L.save_spritesheet(fr, os.path.join(pngdir, f"{name}.png"))
     return outdir
 
 
@@ -124,9 +130,11 @@ def main():
     if not args.skip_render:
         render_all(todo, args.frames, args.outdir)
     missing = [n for n in all_names
-               if not os.path.exists(os.path.join(args.outdir, f"{n}.gif"))]
+               if not (os.path.exists(os.path.join(args.outdir, f"{n}.gif"))
+                       and os.path.exists(os.path.join(args.outdir, "png",
+                                                       f"{n}.png")))]
     if missing:
-        sys.exit(f"missing GIFs (run without --skip-render): {', '.join(missing)}")
+        sys.exit(f"missing GIF/PNG art (run without --skip-render): {', '.join(missing)}")
 
     gallery = build_gallery(groups)
     if os.path.exists(args.readme):
