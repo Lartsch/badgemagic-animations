@@ -30,10 +30,12 @@ END = "<!-- END GENERATED: EFFECTS -->"
 # Gallery = exactly TWO categories (review): landscape vs portrait,
 # PORTRAIT_FX is the single source of truth for the split -- no finer
 # categories inside.  3 landscape / 6 portrait per README row:
-# ~280 x 3 = ~140 x 6 ~= GitHub's ~900 px content width.
+# Cell totals must stay under what GitHub's README column fits (review:
+# 3x280 already clipped the right column, 6x140 dropped the 6th portrait)
+# -> 3 x 230 and 6 x 115 = 690 px of images per row + padding.
 GALLERY = [
-    ("Landscape", lambda n: n not in L.PORTRAIT_FX, 3, 280),
-    ("Portrait", lambda n: n in L.PORTRAIT_FX, 6, 140),
+    ("Landscape", lambda n: n not in L.PORTRAIT_FX, 3, 230),
+    ("Portrait", lambda n: n in L.PORTRAIT_FX, 6, 115),
 ]
 
 
