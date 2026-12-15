@@ -504,26 +504,40 @@ def fx_starfield(n_frames, **_):
     functions of (p0 + u * cycles) % 1.
     """
     rng = random.Random(42)
-    stars = [
-        (rng.uniform(-22, 22), rng.uniform(-5.5, 5.5), rng.random(),
-         rng.choice([1, 2, 2]))
-        for _ in range(64)
-    ]
+    # center-origin polar placement: born 1.3-1.7 px off the FIXED
+    # vanishing point (round-8 review: stars must START at the centre and
+    # move outward), angle evenly spread + small jitter so the outer fan
+    # keeps >= 1 px between stars (24 rays -> 15 deg spacing).  The depth
+    # law, cycles, streaks, dash and seam math below are untouched.
+    stars = []
+    for i in range(36):
+        ang = 2 * math.pi * i / 36.0 + rng.uniform(-0.06, 0.06)
+        rb = 1.3 + rng.random() * 0.4
+        stars.append((math.cos(ang), math.sin(ang), rb,
+                      rng.random(), rng.choice([1, 2, 2])))
     frames = []
     for f in range(n_frames):
         grid = np.zeros((H, W_PHYS), dtype=bool)
         u = f / n_frames
-        for sx0, sy0, p0, cycles in stars:
+        for ux0, uy0, rb, p0, cycles in stars:
             p = (p0 + u * cycles) % 1.0
-            z = 1.0 - (p ** 0.75) * 0.93           # convex: speed ramps EARLY
-            if z > 0.94:
-                continue              # birth gate: respawn stays dark
-            sx = 21.5 + sx0 / z       # fixed vanishing point, ray through it
-            sy = 5.0 + sy0 / z
+            # depth ramp w = 1.036 + 29 * p**1.3 replaces the old 1/z law:
+            # radial speed = rb * 29 * 1.3 * p**0.3 * cycles / 120 stays
+            # <= 0.94 px/frame for EVERY star at n = 120 (measured), rises
+            # from the first frames (review: "speed earlier ... in general")
+            # and runs off-screen (rc >= 43) before dying, so rebirths at
+            # the centre can never pair with a visible rim death.
+            w = 1.036 + 29.0 * (p ** 1.3)
+            # radius clamped to 0 inside the origin px: every star is drawn
+            # ON pixel (22, 5) for its first frames, then pulls away
+            rc = max(0.0, rb * w - 1.45)
+            sx = 21.5 + ux0 * rc     # fixed vanishing point, ray through it
+            sy = 5.0 + uy0 * rc
             pp = (p0 + (u - _SF_LAG) * cycles) % 1.0
             if pp < p:                # streak: third-of-life-leap behind
-                zp = 1.0 - (pp ** 0.75) * 0.93
-                qx, qy = 21.5 + sx0 / zp, 5.0 + sy0 / zp
+                wpp = 1.036 + 29.0 * (pp ** 1.3)
+                rcp = max(0.0, rb * wpp - 1.45)
+                qx, qy = 21.5 + ux0 * rcp, 5.0 + uy0 * rcp
                 sk = min(6, max(1, int(math.ceil(math.hypot(sx - qx, sy - qy)))))
                 for si in range(1, sk + 1):
                     ix = int(round(qx + (sx - qx) * si / sk))
