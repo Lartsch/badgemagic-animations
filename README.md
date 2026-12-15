@@ -53,11 +53,8 @@ resolve, and offers the udev rule for passwordless flashing.
 > **Windows:** `setup.sh` won't work there, and `led_badge.py` is not tested
 > on Windows either — but it should work if set up correctly.
 
-Prefer it manual? Every step is linear in the `setup.sh` script and
-`led_badge.py` merely discovery-searches those locations (`--python` /
-`--flasher` flags, `$LED_BADGE_PYTHON` / `$LED_BADGE_FLASHER`,
-`./venv` + `./led-name-badge-ls32`, then the classic sibling layout) — do it
-how you like, the script shows where.
+If you don't want to use the setup script, feel free to do it manually /
+adjust the script.
 
 ## Flashing the badge
 
