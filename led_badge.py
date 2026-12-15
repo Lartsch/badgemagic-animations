@@ -5025,11 +5025,18 @@ def fx_wipers(n_frames, **_):
     * Rain: row = (phase + (stride // 3)) % 13 and 119 // 3 = 39 == 0
       (mod 13), so at n = 120 the last and first frame carry the SAME drop
       rows (3 is the only such divisor); other counts land within one
-      ordinary fall step.  The kill lookup walks (i - 1) % n backwards and
-      stops AT the lane's respawn point -- the epoch (ph + stride // 3) //
-      13 is a pure function of i, so the whole visibility test is
-      periodic by construction.  Fall speed 1/3 row per frame stays under
-      the 1 px budget, and 20+ blade cells exist in every frame -> blanks
+      ordinary fall step.  The kill lookup walks (i - 1) % n backwards to
+      the drop's BIRTH -- the row 12 -> row 0 respawn edge, tested against
+      the rendered rows themselves -- never to a counter derived from the
+      stride.  That matters: the old epoch (ph + stride // 3) // 13 jumps by
+      3 at the seam (q goes 39 -> 0), so the walk hit an invisible wall at
+      frame 0, drops there always looked fresh and KILLED rain reappeared
+      at the loop point (review).  The respawn edge is a property of the
+      rendered row sequence, which is periodic with period 39 frames and
+      lands MID loop, so the seam has no special case at all -- every
+      quantity in the walk is a pure function of i % n, hence periodic by
+      construction.  Fall speed 1/3 row per frame stays under the 1 px
+      budget, and 20+ blade cells exist in every frame -> blanks
       impossible.
     """
     n = int(n_frames)
@@ -5044,16 +5051,18 @@ def fx_wipers(n_frames, **_):
             row = (ph + stride // 3) % 13
             if row >= _WP_ROWS or (row, c) not in _WP_SWEPT:
                 continue             # off the pane or outside the sweep arc
-            epoch = (ph + stride // 3) // 13    # THIS fall pass
             j, dead = i, False
-            while True:                          # every frame of the pass...
+            while True:                          # walk THIS drop's lifetime
                 qj = ((j * _WP_STEPS) // n) // 3
-                if (ph + qj) // 13 != epoch:
-                    break                        # passed the respawn point
                 rj = (ph + qj) % 13
                 if rj < _WP_ROWS and (rj, c) in wipes[j]:
                     dead = True                  # rubber touched THIS drop
                     break
+                if rj == 0:                      # top of the pane: is this
+                    qp = ((j - 1) % n) * _WP_STEPS // n // 3
+                    if (ph + qp) % 13 == 12:
+                        break                    # its true BIRTH (12 -> 0):
+                                                 # nothing before it counts
                 j -= 1
                 if j < 0:
                     j = n - 1                    # circular timeline
