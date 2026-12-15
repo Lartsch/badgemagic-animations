@@ -599,10 +599,10 @@ def fx_starfield(n_frames, **_):
     - 1 px wide, growing a second cell TOWARDS THE EDGE (within the last
       3px of travel; never before r=6, never later than the old r=14
       rule).  Partner cell is DIAGONAL for any corner-bound exit
-      (|sin| >= 0.10 ~ 6 deg; review: "upper corners ... have not seen
-      the same for the lower edges" -- a 0.15 cut split jittered twins,
-      giving upper rays the diagonal while their lower mirrors stayed
-      flat); truly flat side-middle exits keep the horizontal tail.
+      (|sin| >= 0.13 ~ 7.5 deg, user-tuned after review: "upper corners
+      ... have not seen the same for the lower edges" -- a 0.15 cut split
+      jittered twins while 0.10 felt too eager); truly flat side-middle
+      exits keep the horizontal tail.
     - Density rebalance (review: "density in the left/right area is too
       low ... you are also allowed to spawn stars when there is space
       left over"): after every ray carries its runs, top-ups pick a
@@ -653,7 +653,7 @@ def fx_starfield(n_frames, **_):
             if 0 <= ix < W_PHYS and 0 <= iy < H:
                 grid[iy, ix] = True
                 if r >= dash_at:
-                    if abs(sa) >= 0.10:
+                    if abs(sa) >= 0.13:
                         gx = ix + (1 if sx > 21.5 else -1)
                         gy = iy + (1 if sy > 5.0 else -1)
                     else:
