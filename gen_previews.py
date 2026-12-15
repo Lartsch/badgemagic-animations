@@ -32,10 +32,10 @@ END = "<!-- END GENERATED: EFFECTS -->"
 # categories inside.  3 landscape / 6 portrait per README row:
 # Cell totals must stay under what GitHub's README column fits (review:
 # 3x280 already clipped the right column, 6x140 dropped the 6th portrait)
-# -> 3 x 230 landscape; portrait trimmed a bit further, 6 x 110 = 660px.
+# -> 3 x 230 landscape; portrait 7 ACROSS and smaller: 7 x 90 = 630px.
 GALLERY = [
     ("Landscape", lambda n: n not in L.PORTRAIT_FX, 3, 230),
-    ("Portrait", lambda n: n in L.PORTRAIT_FX, 6, 110),
+    ("Portrait", lambda n: n in L.PORTRAIT_FX, 7, 90),
 ]
 
 
