@@ -6776,6 +6776,21 @@ def main():
                 file=sys.stderr,
             )
 
+    # Multi-flash trade-off, stated once (review: "add a warning that flashing
+    # multiple is supported but not recommended for the best display"): sharing
+    # the 8 KB wallet re-renders every effect at 123 // k frames -- same loop,
+    # coarser steps and a much shorter lap at the device's ~15 fps.
+    if args.flash and len(selected) > 1:
+        lap = frames_per_effect / 15.0
+        sys.stdout.flush()               # keep the budget/byte lines visible first
+        print(
+            f"[!] Flashing {len(selected)} effects is SUPPORTED but not recommended for the "
+            f"best display: each is re-rendered at {frames_per_effect} frames "
+            f"(~{lap:.1f}s/lap vs ~8.0s solo) -- same animation, visibly coarser motion. "
+            f"Flash fewer effects (or one playlist) for top quality.",
+            file=sys.stderr,
+        )
+
     # Text preflight AFTER the frame count is known: phase boundaries all
     # scale with --frames, but scroll/typing *rates* are lap-or-glyph-count
     # divided by it, so this is where a strobing combination surfaces.

@@ -94,7 +94,10 @@ Nothing written."*
 > Note: a flash rewrites the whole config — slots you *don't* include are
 > left empty afterwards.
 
-**Going wide vs. going long:** at 8 slots every effect is rendered as its
+**Warning:** flashing multiple effects at once is *supported* but not
+  recommended for the best display — each animation is re-rendered at fewer
+  frames (see below); for top quality flash fewer effects, or one merged
+  playlist. **Going wide vs. going long:** at 8 slots every effect is rendered as its
 complete 15-frame loop (≈1 s per pass on the badge) — nothing is clipped
 or broken, but animations cycle much faster than the default 120-frame
 render (≈8 s). Budget multi-slot flashes for motion *type* rather than
