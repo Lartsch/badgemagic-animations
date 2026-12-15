@@ -211,6 +211,10 @@ requirements.txt numpy, Pillow, pyusb, pyserial
 
 [MIT](LICENSE) — use it, flash it, fork it.
 
+## Contribute
+
+Feel free to fork or create pull requests.
+
 ## AI disclaimer
 
 Parts of this project (code, documentation and commit messages) were
