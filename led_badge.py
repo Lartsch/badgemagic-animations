@@ -4878,9 +4878,9 @@ def _draft_metrics(name, fn, n):
     return med, seam, ratio, mx, blanks
 
 # ==========================================================================
-# fx_wipers -- the panel IS the windshield: droplets on the glass, two
-# blades hinged on the dashboard (row 10) sweeping arcs, glass re-fogging
-# behind them (review: add a car window-wiper animation)
+# fx_wipers -- the panel IS the windshield: falling rain lanes on the glass,
+# two blades hinged one px below the panel (row 11) sweeping arcs, drops
+# dying on contact (review: add a car window-wiper animation)
 # ==========================================================================
 
 _WP_ROWS = 11
@@ -4892,10 +4892,6 @@ _WP_COLS = 44
 _WP_PIVOTS = ((11, 14), (11, 28))
 _WP_LEN = 15                           # blade reach in px
 _WP_STEPS = 120                        # stride nodes per loop -> 1 at n = 120
-_WP_CLEAR = 6                          # frames a cell stays lashed after a
-                                       # blade touches it: >= the 3 frame
-                                       # fall hold, so rain can never ride
-                                       # on top of the rubber (review)
 _WP_HALF = 30                          # steps per half stroke (2*30 | 120
                                        # -> two full back-and-forth cycles)
 # Angular span per blade: tip speed = _WP_LEN * span_rad / _WP_HALF, so a
@@ -4958,21 +4954,25 @@ def _wp_mix(v):
     return h
 
 def _wp_rain():
-    """20 falling lanes: irregular columns, mixed locally-unique phases.
+    """26 falling lanes: hash-irregular columns, mixed locally-unique phases.
 
     Rain FALLS (review: static dots blinking in place did not read as rain,
-    clumped phases made hot zones, and the follow-up arithmetic stagger
-    ``i*11 % 13`` still "looked too ordered" -- periodic 2/2/3 columns AND
-    an arithmetic phase ramp): gap 2/3 px comes from the mix hash, so the
-    column ruler has no repeating beat, and every phase comes from _wp_mix
-    -- a phase equal to its LEFT neighbour is re-mixed until it differs, so
-    NO neighbouring pair moves in sync while nothing is equidistant.  Phase
-    runs mod 13 because ``119 // 3 == 39 == 0 (mod 13)`` -- last and first
-    stride frame carry identical rows -- rows 11/12 are the two hidden
-    respawn slots.  One row every 3 stride steps = 0.33 row/frame at
-    n = 120, inside the 1 px budget."""
+    clumped phases made hot zones, the arithmetic ``i*11 % 13`` stagger
+    still "looked too ordered", and -- once drops DIE on a hit -- 20 lanes
+    thinned out to 6 visible drops/frame): the column gap is 1 or 2 px
+    straight from the _wp_mix hash (no ruler, no repeating beat) and a
+    column the blades never reach is SKIPPED instead of keeping a dead lane
+    (measured: the fan union spans cols 2..40, so a lane centred in col 1
+    can never show).  Every phase comes from the mix; a phase equal to its
+    LEFT neighbour is re-mixed until it differs, so NO neighbouring pair
+    moves in sync (filtering dead columns only ever REMOVES lanes, so the
+    surviving neighbours stay unequal).  Phase runs mod 13 because
+    ``119 // 3 == 39 == 0 (mod 13)`` -- last and first stride frame carry
+    identical rows -- rows 11/12 are the two hidden respawn slots.  One row
+    every 3 stride steps = 0.33 row/frame at n = 120, inside the 1 px
+    budget."""
     lanes, c, prev, h = [], 1, -1, 0
-    for i in range(20):
+    for i in range(26):
         h = _wp_mix(h + i * 7 + 3)
         ph = h % 13
         while ph == prev:                       # never neighbours in sync
@@ -4980,8 +4980,9 @@ def _wp_rain():
             ph = h % 13
         lanes.append((c, ph))
         prev = ph
-        c += 3 if (h >> 8) % 6 == 0 else 2      # irregular 2/3 px ruler
-    return tuple(lanes)
+        c += (1, 1, 2, 2, 2)[(h >> 8) % 5]      # irregular 1/2 px ruler
+    return tuple((c, ph) for (c, ph) in lanes
+                 if any((r, c) in _WP_SWEPT for r in range(_WP_ROWS)))
 
 _WP_RAIN = _wp_rain()
 
@@ -4993,18 +4994,20 @@ def fx_wipers(n_frames, **_):
     The screen is the window and it carries NO furniture any more: the
     dashboard "button row" is gone (review) and the hinges moved one px
     below the panel, so the blades emerge from the very bottom edge and run
-    their bases along row 10.  Rain FALLS: 20 lanes on an irregular 2/3 px
+    their bases along row 10.  Rain FALLS: lanes on a hash-irregular 1/2 px
     column ruler with MIXED locally-unique phases (_wp_mix, repeats
-    re-mixed away): no clump, no neighbouring pair in sync, but no
-    arithmetic beat either (review: the coprime stagger was ordered again)
-    -- they drop one row every 3 stride steps
-    through a 13 row cycle: 11 visible rows plus 2 hidden slots where a lane
-    respawns at the top, so every drop streams down, dies or pops back
-    (review: the old static dots blinked in place and read as wallpaper).  Each lane cell
-    is gated to the swept union of all 120 stride steps, so no rain can
-    ever appear where the wipers do not reach; a cell lashed by the rubber
-    stays erased for 6 frames -- longer than a drop's 3 frame fall hold, so
-    rain can never ride on top of a blade (review complaint).
+    re-mixed away): no clump, no neighbouring pair in sync, no arithmetic
+    beat either (review: the coprime stagger was ordered again).  They drop
+    one row every 3 stride steps through a 13 row cycle -- 11 visible rows
+    plus 2 hidden slots where a lane respawns at the top -- so every drop
+    streams down and restarts (review: the old static dots blinked in place
+    and read as wallpaper).  Each lane cell is gated to the swept union of
+    all 120 stride steps, so no rain can ever appear where the wipers do not
+    reach, and a drop the rubber touches is DEAD FOR THE REST OF ITS FALL
+    PASS -- the kill is looked up backwards on the circular timeline until
+    the lane's respawn point, so a drop can never re-emerge below the blade
+    (review: "after a wiper hits a raindrop and then leaves it, the
+    raindrop re-appears").
     Both blades sweep 110 degree fans IN PHASE -- the pair travels parallel
     like real wipers, both sweeping left then right, never crossing.
 
@@ -5022,10 +5025,12 @@ def fx_wipers(n_frames, **_):
     * Rain: row = (phase + (stride // 3)) % 13 and 119 // 3 = 39 == 0
       (mod 13), so at n = 120 the last and first frame carry the SAME drop
       rows (3 is the only such divisor); other counts land within one
-      ordinary fall step.  The blade-clearance window is (i - m) % n --
-      circular by construction, window = _WP_CLEAR = 6 frames.  Fall
-      speed 1/3 row per frame stays under the 1 px budget, and 20+ blade
-      cells exist in every frame -> blanks impossible.
+      ordinary fall step.  The kill lookup walks (i - 1) % n backwards and
+      stops AT the lane's respawn point -- the epoch (ph + stride // 3) //
+      13 is a pure function of i, so the whole visibility test is
+      periodic by construction.  Fall speed 1/3 row per frame stays under
+      the 1 px budget, and 20+ blade cells exist in every frame -> blanks
+      impossible.
     """
     n = int(n_frames)
     if n < 1:
@@ -5039,9 +5044,23 @@ def fx_wipers(n_frames, **_):
             row = (ph + stride // 3) % 13
             if row >= _WP_ROWS or (row, c) not in _WP_SWEPT:
                 continue             # off the pane or outside the sweep arc
-            if all((row, c) not in wipes[(i - m) % n]
-                   for m in range(_WP_CLEAR)):
-                f[row, c] = True     # survived the blades crossing it lately
+            epoch = (ph + stride // 3) // 13    # THIS fall pass
+            j, dead = i, False
+            while True:                          # every frame of the pass...
+                qj = ((j * _WP_STEPS) // n) // 3
+                if (ph + qj) // 13 != epoch:
+                    break                        # passed the respawn point
+                rj = (ph + qj) % 13
+                if rj < _WP_ROWS and (rj, c) in wipes[j]:
+                    dead = True                  # rubber touched THIS drop
+                    break
+                j -= 1
+                if j < 0:
+                    j = n - 1                    # circular timeline
+                if j == i:
+                    break                        # degenerate tiny n
+            if not dead:
+                f[row, c] = True     # dead drops never re-enter the pass
         for (r, c) in wipes[i]:                      # blades over everything
             f[r, c] = True
         out.append(f)
