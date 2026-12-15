@@ -477,43 +477,36 @@ def fx_matrix(n_frames, **_):
     return frames
 
 def fx_starfield(n_frames, **_):
-    """3D perspective warp starfield (100% seamless) -- fundamentals only.
+    """3D perspective warp starfield -- round 6: the rated-good base plus
+    exactly the three review asks, nothing else (seam exact).
 
-    Review round 2: "remove the big stars; perspective / star placement /
-    star count / star movement / speed are what matters."  All decorative
-    layers of the first overhaul are therefore GONE:
-      * no near-star plus flares (those were the "big stars"),
-      * no twinkle gate (it made individual stars blink OUT mid-flight),
-      * no banked camera (it curved every path off the radial line and
-        tilted the streaks out of perspective),
-      * no core crowd (it clumped slow dots around the middle).
-    What is left is exactly the perspective model, done right:
-      * ONE fixed vanishing point (21.5, 5.0).  Star i is placed uniformly
-        in (+-22, +-5.5) AROUND that point -- the original, even spread --
-        and sits on one ray through it forever.  Current position and
-        streak are both projections of the same (sx0, sy0), so movement
-        AND streaks are exactly radial, always.
-      * depth z = 1 - p * 0.93 falls LINEARLY with the frame fraction,
-        i.e. constant speed in 3D: the on-screen scale 1/z therefore
-        accelerates as 1/z^2 -- far stars creep, near stars rip.  Depth
-        cycles in {1, 2} (one or two full passes per loop) keep the
-        original speed envelope: measured max head step 2 px/frame at
-        n = 120, same ceiling as before, seam exact because
-        (p0 + u * cycles) % 1 lands back on p0 at u = 1.
-      * star count: 64 stars (was 44) -- measured 18.7 visible heads per
-        frame on average, never fewer than 12 (before: 13.4 mean), so the
-        field stays alive without crowding the panel.
-      * ONE movement aid: a radial streak from where the star was _SF_LAG
-        = 0.021 of a depth cycle ago (capped at 6 cells), dropped across
-        depth respawns (pp >= p) so no streak can ever flash across the
-        glass.  A birth gate (z > 0.94 skipped) hides respawns, which also
-        removes the one remaining artifact: an on-screen death could
-        otherwise reappear one frame later 4 px away.
+    Review history: round 3 ("got better but still not like one") is the
+    BASE every other round overshot from: uniform +-22/+-5.5 placement
+    around a fixed vanishing point, simple dots, streaks, 64 stars.
+    Round 5 by contrast stacked centre-blooming polar births, up to 6
+    respawns per loop, a 3-stage shape ladder AND streaks (47 lit cells
+    of mixed shapes) -> "a total mess, not recognizable stars at all".
+    Round 6 therefore touches three knobs, each literally as asked:
+      * "increase speed earlier in the outward movement": depth now falls
+        as g(p) = p^0.75 (convex) -> d(1/z)/dp is (0.75 p^-0.25 / 0.93)
+        times the linear rate at the START of life (+70% early, equal at
+        the end), so stars visibly get going while still far;
+      * "increase speed in general": depth cycles 1/1/2/2 -> 1/2/2/2,
+        i.e. two thirds of the field does a full pass twice per loop
+        (measured mean head speed x1.5 vs round 3; max per-axis step
+        unchanged at 2 px = the accepted original ceiling);
+      * "increase start size closer to the edge": ONE growth step -- past
+        14 px from the vanishing point (outer third of the pane) the dot
+        gains a second pixel on the outward side of the ray.  No crosses,
+        no blocks, no stars-in-regalia: 1 px dot -> 2 px dash.
+    Everything else stays round-3: uniform box placement, birth gate,
+    quarter-path streak capped at 6 (~1-3 px most of the time), all pure
+    functions of (p0 + u * cycles) % 1.
     """
     rng = random.Random(42)
     stars = [
         (rng.uniform(-22, 22), rng.uniform(-5.5, 5.5), rng.random(),
-         rng.choice([1, 1, 2, 2]))
+         rng.choice([1, 2, 2]))
         for _ in range(64)
     ]
     frames = []
@@ -522,14 +515,14 @@ def fx_starfield(n_frames, **_):
         u = f / n_frames
         for sx0, sy0, p0, cycles in stars:
             p = (p0 + u * cycles) % 1.0
-            z = 1.0 - p * 0.93
+            z = 1.0 - (p ** 0.75) * 0.93           # convex: speed ramps EARLY
             if z > 0.94:
-                continue              # birth gate: respawns stay dark (no 4 px pop)
-            sx = 21.5 + sx0 / z       # ray through the FIXED vanishing point
+                continue              # birth gate: respawn stays dark
+            sx = 21.5 + sx0 / z       # fixed vanishing point, ray through it
             sy = 5.0 + sy0 / z
             pp = (p0 + (u - _SF_LAG) * cycles) % 1.0
-            if pp < p:                # not a depth respawn -> draw the streak
-                zp = 1.0 - pp * 0.93
+            if pp < p:                # streak: third-of-life-leap behind
+                zp = 1.0 - (pp ** 0.75) * 0.93
                 qx, qy = 21.5 + sx0 / zp, 5.0 + sy0 / zp
                 sk = min(6, max(1, int(math.ceil(math.hypot(sx - qx, sy - qy)))))
                 for si in range(1, sk + 1):
@@ -539,7 +532,13 @@ def fx_starfield(n_frames, **_):
                         grid[iy, ix] = True
             ix, iy = int(round(sx)), int(round(sy))
             if 0 <= ix < W_PHYS and 0 <= iy < H:
-                grid[iy, ix] = True
+                grid[iy, ix] = True               # dot
+                if math.hypot(sx - 21.5, sy - 5.0) >= 14.0:
+                    # size step: second pixel on the OUTWARD side of the ray
+                    gx = ix + (1 if sx > 21.5 else -1) if abs(sx - 21.5) >= abs(sy - 5.0) else ix
+                    gy = iy + (1 if sy > 5.0 else -1) if abs(sy - 5.0) > abs(sx - 21.5) else iy
+                    if 0 <= gx < W_PHYS and 0 <= gy < H:
+                        grid[gy, gx] = True
         frames.append(grid)
     return frames
 
@@ -2085,42 +2084,25 @@ def fx_invaders(n_frames, **_):
     return frames
 
 def fx_life(n_frames, **_):
-    """Conway's Game of Life, ping-pong looped (seam exact).
+    """Conway's Game of Life with period-2 oscillator detection & glider injection.
 
-    Does loop-seamlessness make sense for a simulation?  YES -- but NOT as a
-    straight run: the board only moves forward, so after n frames the wrap
-    compares generation n-1 against generation 0 = n-2 generations apart
-    (measured SEAM 189 vs median 89 at n = 48, flagged SEAM).  A chaotic
-    CA has no initial condition that closes an n-step loop either.
-    The fix is the loop idiom the arcade pass already uses: show the first
-    half of the trajectory FORWARD, then play the very same boards back to
-    board 0.  Every displayed step then stays exactly ONE Life generation
-    and the wrap step is generation 0 -> generation 0 (XOR 0).  Reversed
-    Life is indistinguishable from forward Life on screen: still lifes are
-    fixed points, blinkers are period-2 so they blink identically both
-    ways, and only glider directions run backwards.  Oscillator detection
-    and glider injection stay untouched during the forward half.
-    Review round 2: "hardly recognizable" -- watched closely, the soup ran
-    ~30% live ON A TINY TORUS with three 9-cell glider injections glued on
-    top, so every generation churned 50-100 cells at once and no STRUCTURE
-    ever stood out: on an 11x44 board that reads as hash, not as Life.
-    Two edits fix recognition while the ping-pong seam (seam = 0) stays:
-    seed density 0.68 -> 0.78: frame 0 carries 107 live cells instead of
-    145 and the mean at n = 120 drops 93 -> 82, i.e. a soup where blocks,
-    blinkers and lone gliders can actually be SEEN moving (Blum/Hewitt
-    range, 17-22% live instead of a 30% hash), and the rescue injection
-    fires ONE glider instead of three -- so an injection reads as "a
-    glider arrived", instead of 27 cells of noise.
+    Loop-seam verdict (review rounds 1-4): the straight run flags SEAM at
+    n = 48/120 (wrap compares generation n-1 with generation 0), and the
+    fixes were all tried: ping-pong replay ("hardly recognizable"), sparse
+    soup + templates + held ticks ("worse than what we originally started
+    with").  A forward-evolving CA simply has no n-step cycle, so seam-
+    lessness DEFORMS the thing that makes it Life.  Decision: keep the
+    original forward evolution and accept the two baseline SEAM flags --
+    recognizability wins over the ratio.
     """
-    n = 1 if n_frames < 1 else int(n_frames)
     rng = np.random.default_rng(1337)
-    grid = rng.random((H, W_PHYS)) > 0.78
+    grid = rng.random((H, W_PHYS)) > 0.68
     prev1 = np.zeros_like(grid)
     prev2 = np.zeros_like(grid)
     glider = np.array([[0, 1, 0], [0, 0, 1], [1, 1, 1]], dtype=bool)
-    traj = [grid.copy()]
-    half = (n - 1) // 2 + 1                     # boards 0 .. half-1 (inclusive)
-    while len(traj) < half:
+    frames = []
+    for _ in range(n_frames):
+        frames.append(grid.copy())
         neighbors = sum(
             np.roll(np.roll(grid, dy, axis=0), dx, axis=1)
             for dy in (-1, 0, 1)
@@ -2133,43 +2115,61 @@ def fx_life(n_frames, **_):
             or np.array_equal(next_grid, prev2)
             or np.sum(next_grid) < 8
         ):
-            for _ in range(1):          # ONE glider: an event, not noise
+            for _ in range(3):
                 r0 = int(rng.integers(0, H - 3))
                 c0 = int(rng.integers(0, W_PHYS - 3))
                 next_grid[r0 : r0 + 3, c0 : c0 + 3] |= glider
         prev2, prev1, grid = prev1, grid, next_grid
-        traj.append(grid.copy())
-    return [traj[min(i, n - 1 - i)].copy() for i in range(n)]
+    return frames
 
 def fx_boids(n_frames, **_):
-    """Flocking boids as chevrons with comet tails, ping-pong looped (seam exact).
+    """Flocking boids with PER-BIRD personalities, ping-pong looped
+    (seam = 0, measured).
 
-    Review: "I don't really get this animation" -- a fresh viewer watching
-    the old render reported "~12 scattered dots, no tails, no orientation,
-    reads as random drifting dots; a casual viewer would not get it."
-    Flocking is INVISIBLE without motion cues, so the boids are redrawn:
-      * each boid is a 3-CELL CHEVRON aimed into its velocity (nose +
-        two swept-back wings) -- orientation is explicit;
-      * every boid drags a 2-cell comet tail along -velocity (the old
-        1px wake flickered on parity (i + f) % 2 and pointed nowhere) --
-        direction readable even in a still;
-      * flocking tuned to actually FLOCK on an 11-row panel: 9 boids (was
-        16 -- dots drowned each other), perception 10 px, alignment 0.12,
-        cohesion 0.035, separation 0.22, speed held in [0.30, 1.00] --
-        the cap is also the 1 px/frame motion budget at n_frames = 120
-        (was 1.35) and the floor keeps them gliding instead of stalling.
-    Loop seam: unchanged ping-pong -- integrate the flock for the FIRST
-    half of the loop, play the same frames back; every displayed step is
-    one integration step and the wrap step is release -> release (XOR 0,
-    measured).  Toroidal wrap unchanged.
+    Review round 4 ("too ordered / repetitive"): IDENTICAL birds flew in
+    formation -- everyone shared speed 1.0, separation 4.0, gains
+    0.10/0.03 and turn cap 0.30.  Now every bird draws its own
+    personality from the seeded RNG: top speed 0.70..1.00, stall floor
+    0.35..0.50, personal separation 3.0..4.6, alignment 0.06..0.15,
+    cohesion 0.015..0.045, turn cap 0.22..0.40 px, plus a sinusoidal
+    WANDER (amplitude 0.05..0.11, integer cycle count 1..3, private
+    phase) on both axes -- two neighbours differ in pace, spacing and
+    nervousness, so no formation can lock in.
+
+    Review round 5 ("boids has lost its seamlessness"): round 4 had also
+    dropped the ping-pong for a straight run, whose wrap measured 31-44
+    against a median of 12-16 -- flagged everywhere.  Unlike Life, the
+    flock's slow symmetric bodies take the ping-pong replay in stride
+    (it reads as birds milling back), so the seek-and-return is back:
+    first half integrated forward, second half the same stored frames
+    played back, wrap = release -> release, XOR 0.
+
+    Body: head cell + the bird's OWN previous head cell as its wake --
+    both cells move exactly as fast as the bird (<= 1 px/frame from the
+    speed clamps), unlike a geometric ray tail which whipped up to 5 px
+    on a hard turn.
     """
     n = 1 if n_frames < 1 else int(n_frames)
     rng = random.Random(99)
-    n_boids = 9
+    n_boids = 11
     pos = [[rng.uniform(0, W_PHYS), rng.uniform(0, H)] for _ in range(n_boids)]
     vel = [[rng.uniform(-0.9, 0.9), rng.uniform(-0.5, 0.5)] for _ in range(n_boids)]
+    vmax = [rng.uniform(0.70, 1.00) for _ in range(n_boids)]
+    vmin = [rng.uniform(0.35, 0.50) for _ in range(n_boids)]
+    sep_r = [rng.uniform(3.0, 4.6) for _ in range(n_boids)]
+    w_ali = [rng.uniform(0.06, 0.15) for _ in range(n_boids)]
+    w_coh = [rng.uniform(0.015, 0.045) for _ in range(n_boids)]
+    turn = [rng.uniform(0.22, 0.40) for _ in range(n_boids)]
+    w_amp = [rng.uniform(0.05, 0.11) for _ in range(n_boids)]
+    w_frq = [rng.choice((1, 2, 3)) for _ in range(n_boids)]
+    w_pha = [rng.uniform(0.0, 2 * math.pi) for _ in range(n_boids)]
+    # tail = previous frame's HEAD cell: its motion equals the head's (< 1 px),
+    # unlike a -1.6px ray tail which whips up to 5 px on a hard turn
+    prev_cell = [(int(round(px)) % W_PHYS, int(round(py)) % H)
+                 for (px, py) in pos]
     traj = []
-    for f in range((n - 1) // 2 + 1):
+    for f in range((n - 1) // 2 + 1):            # ping-pong: integrate half
+        u = f / max(1, n)
         grid = np.zeros((H, W_PHYS), dtype=bool)
         for i in range(n_boids):
             sep_x = sep_y = ali_x = ali_y = coh_x = coh_y = 0.0
@@ -2180,40 +2180,48 @@ def fx_boids(n_frames, **_):
                 dx = (pos[j][0] - pos[i][0] + W_PHYS / 2) % W_PHYS - W_PHYS / 2
                 dy = (pos[j][1] - pos[i][1] + H / 2) % H - H / 2
                 d = math.hypot(dx, dy)
-                if d < 10.0:
+                if d < 9.0:
                     ali_x += vel[j][0]
                     ali_y += vel[j][1]
                     coh_x += dx
                     coh_y += dy
                     count += 1
-                    if 0 < d < 3.2:
+                    if 0 < d < sep_r[i]:           # PERSONAL space bubble
                         sep_x -= dx / d
                         sep_y -= dy / d
+            dv_x = dv_y = 0.0
             if count:
-                vel[i][0] += (ali_x / count - vel[i][0]) * 0.12 + (coh_x / count) * 0.035 + sep_x * 0.22
-                vel[i][1] += (ali_y / count - vel[i][1]) * 0.12 + (coh_y / count) * 0.035 + sep_y * 0.22
+                dv_x = ((ali_x / count - vel[i][0]) * w_ali[i]
+                        + (coh_x / count) * w_coh[i] + sep_x * 0.30)
+                dv_y = ((ali_y / count - vel[i][1]) * w_ali[i]
+                        + (coh_y / count) * w_coh[i] + sep_y * 0.30)
+            # private wander: nobody's heading stays a straight line
+            dv_x += w_amp[i] * math.sin(2 * math.pi * w_frq[i] * u + w_pha[i])
+            dv_y += w_amp[i] * math.sin(2 * math.pi * w_frq[i] * u
+                                        + w_pha[i] * 1.7 + 1.1)
+            dm = math.hypot(dv_x, dv_y)            # personal turn cap
+            if dm > turn[i]:
+                dv_x, dv_y = dv_x * turn[i] / dm, dv_y * turn[i] / dm
+            vel[i][0] += dv_x
+            vel[i][1] += dv_y
             speed = math.hypot(vel[i][0], vel[i][1]) or 1.0
-            if speed > 1.0:
-                vel[i][0] = vel[i][0] / speed * 1.0
-                vel[i][1] = vel[i][1] / speed * 1.0
-            elif speed < 0.30:                       # never stall mid-panel
-                vel[i][0] = vel[i][0] / speed * 0.30
-                vel[i][1] = vel[i][1] / speed * 0.30
+            if speed > vmax[i]:
+                vel[i][0] = vel[i][0] / speed * vmax[i]
+                vel[i][1] = vel[i][1] / speed * vmax[i]
+            elif speed < vmin[i]:
+                vel[i][0] = vel[i][0] / speed * vmin[i]
+                vel[i][1] = vel[i][1] / speed * vmin[i]
 
             pos[i][0] = (pos[i][0] + vel[i][0]) % W_PHYS
             pos[i][1] = (pos[i][1] + vel[i][1]) % H
 
-            # 3-cell chevron aimed into the velocity + 2-cell comet tail
-            sp = math.hypot(vel[i][0], vel[i][1]) or 1.0
-            ux, uy = vel[i][0] / sp, vel[i][1] / sp
+            # 2-CELL arrow: head + tail = THIS bird's previous head cell
             px, py = pos[i][0], pos[i][1]
-            marks = ((px + 0.5 * ux, py + 0.5 * uy),              # nose
-                     (px - 0.5 * ux - 0.75 * uy, py - 0.5 * uy + 0.75 * ux),
-                     (px - 0.5 * ux + 0.75 * uy, py - 0.5 * uy - 0.75 * ux),
-                     (px - 1.4 * ux, py - 1.4 * uy),              # tail root
-                     (px - 2.2 * ux, py - 2.2 * uy))              # tail tip
-            for (gx, gy) in marks:
-                grid[int(round(gy)) % H, int(round(gx)) % W_PHYS] = True
+            hx, hy = int(round(px)) % W_PHYS, int(round(py)) % H
+            grid[hy, hx] = True                       # head
+            tx, ty = prev_cell[i]
+            prev_cell[i] = (hx, hy)
+            grid[ty, tx] = True                       # wake = where it was
         traj.append(grid)
     return [traj[min(i, n - 1 - i)].copy() for i in range(n)]
 
