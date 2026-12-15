@@ -4885,20 +4885,26 @@ def _draft_metrics(name, fn, n):
 
 _WP_ROWS = 11
 _WP_COLS = 44
-_WP_PIVOTS = ((10, 14), (10, 28))      # hinges on the dashboard edge
+# Hinges sit on a VIRTUAL row 11 -- one px below the panel (review: drop the
+# dashboard line / "button row", shift the hinge down 1 px).  The blades now
+# emerge straight from the bottom edge, their bases use row 10 (glass now,
+# too) and the fans get the extra 7 degrees of downward reach.
+_WP_PIVOTS = ((11, 14), (11, 28))
 _WP_LEN = 15                           # blade reach in px
 _WP_STEPS = 120                        # stride nodes per loop -> 1 at n = 120
 _WP_HALF = 30                          # steps per half stroke (2*30 | 120
                                        # -> two full back-and-forth cycles)
 # Angular span per blade: tip speed = _WP_LEN * span_rad / _WP_HALF, so a
-# 100 deg fan turns at 0.87 px/frame (measured max 1) -- both blades take
-# SAME span and sweep in phase => the pair travels PARALLEL like real wipers
-# (at every phase the left cone sits 1..26 and the right cone 15..41, they
-# never cross).  Covers ~cols 1..41; only the dip between the hinges and the
-# far top corners stay outside the arcs -- they keep their droplets, exactly
-# like a real windshield the wipers cannot fully reach.
-_WP_SPAN = ((-50.0, 50.0), (-50.0, 50.0))     # (start, end) degrees, in phase
-_WP_REFOG = 48                         # frames of clean glass before it mists
+# 110 deg fan turns at 0.96 px/frame, measured 1 after the gap-filling
+# and pre-round clipping below.  Both blades take the SAME span and sweep in
+# phase => the pair travels PARALLEL like real wipers, never crossing, and
+# the union of the two cones covers every droplet the rain hash can form
+# (droplets are filtered against it, so no rain exists outside the sweep).
+_WP_SPAN = ((-55.0, 55.0), (-55.0, 55.0))     # (start, end) degrees, in phase
+_WP_REFOG = 26                         # frames of clean glass before it mists
+#                                         (26 < the 30 step half stroke, so the
+#                                         fans keep RAINING behind the blade --
+#                                         review: more rain IN the wiped area)
 
 def _wp_blade(step):
     """Cells of BOTH blades at stride node ``step`` (deduped, clipped).
@@ -4920,8 +4926,8 @@ def _wp_blade(step):
                 continue                                 # tip left the window
             x = int(round(pc + d * math.sin(rad)))
             y = int(round(yf))
-            if not (0 <= y < _WP_ROWS - 1 and 0 <= x < _WP_COLS):
-                continue                                 # above the dash
+            if not (0 <= y < _WP_ROWS and 0 <= x < _WP_COLS):
+                continue                                 # clipped to the pane
             if last is not None:
                 lx, ly = last
                 sx = 1 if x > lx else (-1 if x < lx else 0)
@@ -4937,11 +4943,21 @@ def _wp_blade(step):
     return frozenset(out)
 
 def _wp_droplets():
-    """Fixed rain drops on the glass (static scenery: never flicker)."""
+    """Rain drops, ONLY inside the swept area (review: no rain outside).
+
+    Dense hash (mod 11: ~35 survivors) over ALL 11 rows -- dropping the dashboard gave the
+    glass its last row back -- then intersected with the union of all 120
+    stride steps: every survivor is wiper-reachable, and any hash cell the
+    blades can never touch dies at import instead of showing up as a frozen
+    dot.  Static scenery: the frame itself never flickers (only the clean/
+    wet test below toggles droplets, always as part of a sweep)."""
+    swept = set()
+    for s in range(_WP_STEPS):
+        swept |= set(_wp_blade(s))
     return tuple((r, c)
-                 for r in range(_WP_ROWS - 1)
+                 for r in range(_WP_ROWS)
                  for c in range(_WP_COLS)
-                 if (r * 9 + c * 7) % 17 == 0)
+                 if (r * 9 + c * 7) % 11 == 0 and (r, c) in swept)
 
 _WIPER_DROPLETS = _wp_droplets()
 
@@ -4950,14 +4966,17 @@ def fx_wipers(n_frames, **_):
 
     Concept
     -------
-    The screen is the window: a fixed scatter of droplets sits on the glass
-    and a dashboard line closes the bottom edge.  Two blades hinge on that
-    line and sweep 100 degree fans IN PHASE -- the pair travels parallel like
-    real wipers, both sweeping left then right, never crossing.  A droplet is
-    erased as soon as a blade (or its recent stroke) passes over it and
-    misty glass returns 48 frames later, so the wiped fans stay lively while
-    the dip between the hinges and the far top corners -- exactly where real
-    wipers cannot reach -- keep their droplets.
+    The screen is the window and it carries NO furniture any more: the
+    dashboard "button row" is gone (review) and the hinges moved one px
+    below the panel, so the blades emerge from the very bottom edge and run
+    their bases along row 10.  Every droplet sits INSIDE the swept area --
+    the rain hash is intersected at import with the union of all 120 stride
+    steps, so no rain can ever appear where the wipers do not reach.  Both
+    blades sweep 110 degree fans IN PHASE -- the pair travels parallel like
+    real wipers, both sweeping left then right, never crossing.  A droplet
+    is erased as soon as a blade (or its recent stroke) passes over it and
+    misty glass returns 26 frames later -- sooner than a half stroke, so the
+    wiped fans keep raining behind the blade instead of sitting empty.
 
     Loop math / seam argument
     -------------------------
@@ -4967,11 +4986,13 @@ def fx_wipers(n_frames, **_):
     * The half-stroke phase is a triangle over 2 * 30 nodes with both
       endpoints inside the loop -- the reversal frames repeat seamlessly
       (two full back-and-forth cycles per loop).
-    * Tip speed: 100 deg = 1.745 rad over 30 steps on a 15 px blade gives
-      _WP_LEN * rad / half = 0.87 px/frame at n = 120 (measured max 1 px).
+    * Tip speed: 110 deg = 1.92 rad over 30 steps on a 15 px blade gives
+      _WP_LEN * rad / half = 0.96 px/frame at n = 120 (measured 1 px; the
+      114 deg variant still rounded up to 2 px at the reversal frames).
     * Clean/wet state is evaluated on the CIRCULAR frame timeline (window
-      (i - m) % n), so it is periodic by construction; droplets, the
-      dashboard and the hinges are static -> seam delta 0, blanks impossible.
+      (i - m) % n), so it is periodic by construction; drops are static
+      scenery and BOTH blades are drawn in every frame -> seam delta 0 and
+      blanks impossible (20+ blade cells exist in every frame).
     """
     n = int(n_frames)
     if n < 1:
@@ -4981,7 +5002,6 @@ def fx_wipers(n_frames, **_):
     out = []
     for i in range(n):
         f = np.zeros((_WP_ROWS, _WP_COLS), dtype=bool)
-        f[_WP_ROWS - 1, :] = True                  # dashboard: static edge
         for (r, c) in _WIPER_DROPLETS:
             if not any((r, c) in wipes[(i - m) % n] for m in range(win)):
                 f[r, c] = True      # misted: no stroke passed in the window
