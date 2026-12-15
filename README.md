@@ -31,10 +31,10 @@ USB flashing.
 
 ## Quick start
 
-Prerequisites: `git`, `python3` (with `venv` support — on Debian/Ubuntu:
+**Prerequisites:** `git`, `python3` (with `venv` support — on Debian/Ubuntu:
 `sudo apt install git python3-venv`).
 
-Setup:
+**Setup:**
 
 ```bash
 git clone https://github.com/Lartsch/badgemagic-animations.git
@@ -48,7 +48,13 @@ engine's `numpy`/`Pillow` *and* the flash tool's `pyusb`/`pyserial` — clones
 the FOSSASIA flash tool into `./led-name-badge-ls32/`, verifies both paths
 resolve, and offers the udev rule for passwordless flashing.
 
-Basic usage (for flashing continue reading):
+> **Windows:** `setup.sh` won't work there, and `led_badge.py` is not tested
+> on Windows either — but it should work if set up correctly. I only support Linux as of now.
+
+If you don't want to use the setup script, feel free to do it manually /
+adjust the script.
+
+**Basic usage (for flashing animations continue reading):**
 
 ```
 venv/bin/python led_badge.py --help           # show help
@@ -62,12 +68,6 @@ venv/bin/python led_badge.py starfield --gif --frames 120 --outdir out
 box in the terminal — controls: `SPACE` pause/resume · `n` or `.` / `b` or
 `,` step frames while paused · `q` next effect · `Ctrl+C` cancel.
 
-
-> **Windows:** `setup.sh` won't work there, and `led_badge.py` is not tested
-> on Windows either — but it should work if set up correctly.
-
-If you don't want to use the setup script, feel free to do it manually /
-adjust the script.
 
 ## Flashing the badge
 
