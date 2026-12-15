@@ -50,10 +50,8 @@ engine's `numpy`/`Pillow` *and* the flash tool's `pyusb`/`pyserial` — clones
 the FOSSASIA flash tool into `./led-name-badge-ls32/`, verifies both paths
 resolve, and offers the udev rule for passwordless flashing.
 
-> **Windows:** `setup.sh` doesn't run there (it's bash/'udev' for Linux).
-> `led_badge.py` itself isn't tested on Windows, but should work once set up
-> by hand — do what the script does: `venv` + `pip install -r requirements.txt`
-> + clone the flasher + `--flasher`; adjust what differs.
+> **Windows:** `setup.sh` won't work there, and `led_badge.py` is not tested
+> on Windows either — but it should work if set up correctly.
 
 Prefer it manual? Every step is linear in the `setup.sh` script and
 `led_badge.py` merely discovery-searches those locations (`--python` /
