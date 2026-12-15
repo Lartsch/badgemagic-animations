@@ -1796,6 +1796,79 @@ def fx_equalizer(n_frames, **_):
         if f >= n_frames:
             history.append(grid)
     return history
+
+def fx_subwoofer(n_frames, **_):
+    """Subwoofer in dots ONLY: one full-panel dot grille, each beat a
+    centre burst that travels outward as a wave.
+
+    Concept
+    -------
+    * No drawn shape at all any more (review: "can we remove the inner
+      circle altogether and only work with dots?"): the panel is one static
+      dot grille from edge to edge -- rows every 2 px, columns every 2 px,
+      odd rows staggered 1 px, i.e. the DENSEST lattice certification allows
+      (132 dots, one empty pixel of gap everywhere -- review: "can the
+      density be higher ... there 2px gaps everywhere").  One px wider
+      would put neighbouring dots within 1.4 px and the wave would weld
+      them together, so 2 px pitch is the physical limit; the crest widened
+      to 2.2 px and the hop trimmed 1.8 -> 1.5 px as the price, which still
+      moves every dot a full cell.
+    * On EVERY beat the middle BURSTS: the front starts AT the centre, so
+      the innermost dots are shoved radially outward first -- the cone's
+      excursion expressed in dots -- and the one wavefront then carries the
+      shove from the centre clear past the far corner in exactly one beat.
+      A grille dot inside the front is pushed up to 1.8 px (a full dot
+      spacing, so the hop is unmistakable) and falls straight back when the
+      front leaves: the whole dotted field ripples away from the centre and
+      is still again before the next thump.
+    * 6 beats per loop: the tempo sits between the too-slow 4-beat and the
+      too-fast 8-beat reviews; the wider band (1.6 px) plus an 18%
+      amplitude fade-in make every hop ease in instead of snapping.
+    * One front at a time: the band is fully faded before the loop point
+      and the amplitude ramps in over the first 18% of the beat, so the
+      front's reset to the centre is invisible.  Every phase comes from
+      u = f / n_frames and beats are an integer per loop -> perfect seam at
+      any frame count.
+    """
+    cx, cy = W_PHYS / 2 - 0.5, (H - 1) / 2
+    y, x = np.mgrid[0:H, 0:W_PHYS]
+    dist = np.hypot(x - cx, y - cy)
+    ux = (x - cx) / np.maximum(dist, 1e-6)
+    uy = (y - cy) / np.maximum(dist, 1e-6)
+    grille = np.zeros((H, W_PHYS), dtype=bool)
+    for yy in range(0, H, 2):            # 6 dot rows, every 2 px, staggered
+        grille[yy, (yy // 2) % 2::2] = True   # -> 1 px gaps everywhere: 132
+                                               # dots (was 88 at 3 px pitch)
+
+
+    BEATS = 6                            # integer beats per loop (seam-proof)
+    R0, R1 = 1.0, 27.0                   # front: dead centre -> past corner
+    SIGMA, AMP = 2.2, 1.5                # wider crest + trimmed hop: on the
+                                           # 2 px lattice the neighbour-distance
+                                           # bound caps the shift (max inter-dot
+                                           # push difference must stay < 1 px or
+                                           # dots would occupy the same cell)
+    RAMP = 0.18                          # wave fade-in (burst eases out)
+    FADE_AT, FADE_W = 20.0, 4.0          # front dies 20..24 px from centre
+
+    def smooth(t):
+        t = min(1.0, max(0.0, t))
+        return t * t * (3.0 - 2.0 * t)
+
+    frames = []
+    for f in range(n_frames):
+        b = ((f / n_frames) * BEATS) % 1.0
+        wave = R0 + (R1 - R0) * b
+        push = (AMP * np.exp(-((dist - wave) / SIGMA) ** 2)
+                * smooth(b / RAMP) * smooth((FADE_AT + FADE_W - wave) / FADE_W))
+        nx = np.floor(x + ux * push + 0.5)
+        ny = np.floor(y + uy * push + 0.5)
+        ok = (grille & (nx >= 0) & (nx < W_PHYS) & (ny >= 0) & (ny < H))
+        grid = np.zeros((H, W_PHYS), dtype=bool)
+        grid[ny[ok].astype(int), nx[ok].astype(int)] = True
+        frames.append(grid)
+    return frames
+
 def fx_radar(n_frames, **_):
     """Rotating submarine/air-traffic radar sweep illuminating target blips."""
     blips = [
@@ -6239,6 +6312,7 @@ EFFECTS = {
     "cylon":        (fx_cylon,        8, False, "Battlestar / K.I.T.T. sweeping scanner eye"),
     "rasterbars":   (fx_rasterbars,   8, False, "C64/Amiga overlapping copper raster bars"),
     "equalizer":    (fx_equalizer,    8, False, "22-band spectrum meter with song-style beat ballistics"),
+    "subwoofer":    (fx_subwoofer,    8, False, "Dense dot mosaic pulsing in dots only: every kick bursts a 1px-gap wave outward from the centre"),
     "radar":        (fx_radar,        8, False, "Rotating sonar sweep illuminating target blips"),
     "signal":       (fx_signal,       8, False, "Slim radio tower transmitting expanding wave arcs"),
     "newton":       (fx_newton,       8, False, "5-ball Newton's Cradle pendulum physics"),
