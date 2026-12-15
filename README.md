@@ -59,13 +59,15 @@ adjust the script.
 ## Flashing the badge
 
 Flashing uses the upstream FOSSASIA flash tool, which is *referenced, not
-vendored* — `./setup.sh` cloned it into `./led-name-badge-ls32/` and
-`led_badge.py` finds it there. It is located in this order — first hit wins:
+vendored*. **If you used `setup.sh`, nothing else is to do** — it cloned the
+flash tool into `./led-name-badge-ls32/` and `led_badge.py` finds it there.
+
+For a manual setup, the flasher is searched in this order — first hit wins:
 
 1. `--flasher /path/to/led-badge-11x44.py` / `--python /path/to/python`
 2. `$LED_BADGE_FLASHER` / `$LED_BADGE_PYTHON`
-3. `led-name-badge-ls32/` inside this repo
-4. `led-name-badge-ls32/` next to this repo (the classic sibling layout)
+3. `led-name-badge-ls32/` inside this repository
+4. `led-name-badge-ls32/` in the directory above this repository
 
 If no venv is found, the flasher runs on your current interpreter; the udev
 rule for passwordless flashing (`99-led-badge-44x11.rules`) lives inside the
