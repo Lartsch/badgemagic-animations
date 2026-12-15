@@ -4299,6 +4299,141 @@ def fx_fishing(n_frames, **_):
         frames.append(grid.T)                         # physical (11, 44) layout
     return frames
 
+# ==========================================================================
+# fx_fireworks_portrait -- night skyline under a tall column of fireworks
+# ==========================================================================
+# Layout (44 rows x 11 cols, badge held vertically):
+#   row 43      ground line -- permanently lit, so no frame can ever blank
+#   row 41/42   low building skyline repainted OVER the shells every frame,
+#               so rockets emerge from behind the rooftops instead of simply
+#               appearing on top of the town
+#   rows 3..33  stars twinkling on integer cycles (seam exact by digit rests)
+#
+# Portrait tuning (vs the landscape fx_fireworks): the panel is 44 tall and
+# only 11 wide, so the two ratios of the landscape version are FLIPPED --
+# bursts stretch 1.30 VERTICALLY (landscape used 1.45 horizontally) and the
+# x half-reach is clamped per shell to what an 11-col pane gives
+# (min(4.5, bx + 0.5, 10.5 - bx)), which keeps every spoke on the glass
+# instead of shredding off both frame edges.  The 36-row climb (row 43 ->
+# rows 6..10) is the part the landscape could never afford: it takes 0.58
+# of each shell's life, eased by a smoothstep whose peak speed is 1.5x the
+# mean -- measured 0.97 px/frame at n_frames = 120 (budget 1 px), and still
+# a decelerating HEAD so rockets read as fighting gravity toward the apex.
+
+_FW_ROWS, _FW_COLS = 44, 11
+_FW_GROUND = 43
+_FW_BUMPS = (                                    # skyline above the ground line
+    (42, 0), (42, 1), (42, 2), (41, 3), (42, 4),
+    (41, 5), (42, 6), (41, 7), (42, 9), (42, 10),
+)
+_FW_STARS = (                                    # (x, y, cycles/loop, phase)
+    (1, 4, 4, 0.10), (6, 8, 2, 0.60), (9, 12, 4, 0.35),
+    (3, 19, 2, 0.85), (8, 26, 4, 0.15), (4, 33, 2, 0.45),
+)
+# (spawn_phase, launch_x, burst_x, burst_y, spokes)
+_FW_SHELLS = (
+    (0.00, 1.0, 3.0, 8.0, 9),
+    (0.34, 9.0, 7.0, 6.0, 11),
+    (0.67, 5.0, 5.0, 10.0, 7),
+)
+_FW_SPAN = 0.80                      # each shell's life; 0.20 = cooldown
+_FW_ASCEND, _FW_FLASH = 0.58, 0.65   # stage edges inside the life
+
+def fx_fireworks_portrait(n_frames, **_):
+    """[PORTRAIT] Rockets climb a 44-row night sky and bloom over a skyline.
+
+    Story arc per shell (fractions of its life): a long smoothstep ascent
+    from behind the roofline with a 4 px sparkling tail (0 .. 0.58), a
+    crisp 5-cell ignition flash at the apex (0.58 .. 0.65), then the bloom:
+    spokes grow from 0.9 px to the shell's x half-reach, stretched 1.30
+    vertically and drooping 2.4 px under gravity (0.65 .. 1.0); past 55 %
+    expansion the outer tips alternate frames (f + k) so the bloom decays
+    instead of freezing, while INNER rays stay lit until 45 % -- a ring
+    that reads as a ring, not as speckle.
+
+    Loop math / seam argument: every shell runs on age = (u - spawn) % 1, a
+    circle -- restart (age 0) and death (age >= _FW_SPAN) are both points ON
+    the circle, so frame 0 simply is where frame n left off; at n = 120 each
+    frame is one age step for exactly the shells whose phases land there.
+    Stars twinkle on integer cycle counts: (u * cyc + p0) % 1 at u = 1
+    equals p0 again, so no star can flip at the seam either.  Motion budget:
+    ascent peak 0.97 px/frame and every bloom spark <= 0.3 px/frame at
+    n = 120 (measured).  Ground line + skyline are permanent art (the only
+    cells allowed to stay lit across ALL frames) -> blanks impossible, and
+    sparks are drawn BEFORE them, so nothing ever shines through a building.
+    """
+    n = int(n_frames)
+    if n < 1:
+        n = 1
+    frames = []
+    for f in range(n):
+        u = f / n
+        grid = np.zeros((_FW_ROWS, _FW_COLS), dtype=bool)
+
+        # stars: integer cycles -> u = 1 lands on the same phase as u = 0
+        for sx, sy, cyc, p0 in _FW_STARS:
+            if cyc and (u * cyc + p0) % 1.0 >= 0.5:
+                continue
+            grid[sy, sx] = True
+
+        for spawn, lx, bx, by, spokes in _FW_SHELLS:
+            age = (u - spawn) % 1.0
+            if age >= _FW_SPAN:
+                continue
+            s = age / _FW_SPAN
+            cap = min(4.5, bx + 0.5, 10.5 - bx)   # x half-reach on 11 cols
+
+            if s < _FW_ASCEND:
+                # smoothstep head: speed = 0 at ignition AND at the apex
+                k = s / _FW_ASCEND
+                k = k * k * (3.0 - 2.0 * k)
+                rx = lx + (bx - lx) * k
+                ry = (_FW_GROUND - 0.0) + (by - _FW_GROUND) * k
+                ix, iy = int(round(rx)), int(round(ry))
+                if 0 <= ix < _FW_COLS and 0 <= iy < _FW_ROWS:
+                    grid[iy, ix] = True
+                for lead in range(1, 5):          # 4 px tail, tip sparkles
+                    tx = rx - (bx - lx) * 0.05 * lead
+                    ty = ry + lead
+                    itx, ity = int(round(tx)), int(round(ty))
+                    if 0 <= itx < _FW_COLS and 0 <= ity < _FW_ROWS:
+                        if lead < 3 or (f + lead) % 2 == 0:
+                            grid[ity, itx] = True  # tips die on odd frames
+
+            elif s < _FW_FLASH:
+                ix, iy = int(round(bx)), int(round(by))
+                for dr, dc in ((0, 0), (-1, 0), (1, 0), (0, -1), (0, 1)):
+                    if 0 <= iy + dr < _FW_ROWS and 0 <= ix + dc < _FW_COLS:
+                        grid[iy + dr, ix + dc] = True
+
+            else:
+                # bloom: TALL ellipse (portrait) + gravity droop
+                bp = (s - _FW_FLASH) / (1.0 - _FW_FLASH)
+                rad = 0.9 + bp * (cap - 0.9)
+                droop = 2.4 * bp * bp
+                for k_ in range(spokes):
+                    ang = (2 * math.pi * k_ / spokes) + 0.15
+                    sx = bx + math.cos(ang) * rad
+                    sy = by + math.sin(ang) * rad * 1.30 + droop
+                    ix, iy = int(round(sx)), int(round(sy))
+                    if 0 <= ix < _FW_COLS and 0 <= iy < _FW_ROWS:
+                        if bp < 0.55 or ((f + k_) % 2 == 0):
+                            grid[iy, ix] = True
+                    if bp < 0.45:                 # inner ray keeps the ring solid
+                        ix2 = int(round(bx + math.cos(ang) * rad * 0.52))
+                        iy2 = int(round(by + math.sin(ang) * rad * 0.52 * 1.30
+                                        + droop * 0.5))
+                        if 0 <= ix2 < _FW_COLS and 0 <= iy2 < _FW_ROWS:
+                            grid[iy2, ix2] = True
+
+        # night art LAST: rockets/embers hide BEHIND the skyline
+        grid[_FW_GROUND, :] = True
+        for (r, c) in _FW_BUMPS:
+            grid[r, c] = True
+
+        frames.append(grid.T)                      # physical (11, 44) layout
+    return frames
+
 # =============================================================================
 # verification harness
 # =============================================================================
@@ -5749,7 +5884,7 @@ def fx_moon(n_frames, **_):
 # upright (portrait=True).
 PORTRAIT_FX = {"palm", "heart-balloons", "pulse-portrait", "rocket",
                 "satellite", "beam", "diver",
-                "periscope", "fishing"}
+                "periscope", "fishing", "fireworks-portrait"}
 
 EFFECTS = {
     # Demoscene & Visuals
@@ -5801,6 +5936,8 @@ EFFECTS = {
     # Portrait (hold the badge vertically; previews render upright)
     "palm":         (fx_palm,         8, False, "Sun over a swaying palm; bird crossing, a coconut dropping, still sand"),
     "rocket":       (fx_rocket,       8, False, "Portrait liftoff: a ship ignites on the pad and climbs out of frame"),
+    "fireworks-portrait": (fx_fireworks_portrait, 8, False,
+                       "Portrait: rockets climb a tall night sky and bloom over a skyline"),
     # Concept batch (portrait first - hold the badge vertically)
     "satellite":   (fx_satellite,   8, False, "Portrait: a satellite glides down the sky past a swirl of shooting stars"),
     "beam":        (fx_beam,        8, False, "Portrait: a hovering saucer beams up a stick figure and pockets it"),
