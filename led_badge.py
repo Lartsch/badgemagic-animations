@@ -23,11 +23,41 @@ MAX_FRAMES_SINGLE = 123               # 123 * 66 = 8,118 bytes (fits 8KB CH582 f
 FLASH_HEADER_BYTES = 64               # fixed protocol header prepended by lednamebadge.py
 FLASH_LIMIT = 8192                    # upstream check_length() limit for the padded buffer
 
-# Portable defaults: resolve everything relative to this repository, so a fresh
-# clone (or a move/rename of the workspace) keeps working.
-REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DEFAULT_PYTHON = os.path.join(REPO_ROOT, "venv", "bin", "python")
-DEFAULT_FLASHER = os.path.join(REPO_ROOT, "led-name-badge-ls32", "led-badge-11x44.py")
+# Portable defaults: resolve relative to THIS file, so a fresh clone (or a
+# moved/renamed workspace) keeps working.  Assumed layout after `git clone`:
+#
+#     <workspace>/
+#     ├── badgemagic-animations/   <- this repo (led_badge.py at its root)
+#     ├── led-name-badge-ls32/     <- FOSSASIA USB flash tool, OR clone it
+#     │                               inside this repo, OR point LED_BADGE_FLASHER /
+#     │                               --flasher at any path
+#     └── venv/                    <- optional shared venv; a venv INSIDE this
+#                                     repo works too (venv/bin/pip install -r
+#                                     requirements.txt)
+# Every candidate is verified, and flash_to_badge() falls back to the current
+# interpreter when the venv python is missing -- setup never hard-crashes.
+_SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+REPO_ROOT = os.path.dirname(_SCRIPT_DIR)
+
+
+def _first_existing(candidates):
+    for c in candidates:
+        if c and os.path.exists(c):
+            return c
+    return None
+
+
+DEFAULT_PYTHON = _first_existing([
+    os.environ.get("LED_BADGE_PYTHON"),
+    os.path.join(_SCRIPT_DIR, "venv", "bin", "python"),
+    os.path.join(REPO_ROOT, "venv", "bin", "python"),
+]) or os.path.join(REPO_ROOT, "venv", "bin", "python")
+
+DEFAULT_FLASHER = _first_existing([
+    os.environ.get("LED_BADGE_FLASHER"),
+    os.path.join(_SCRIPT_DIR, "led-name-badge-ls32", "led-badge-11x44.py"),
+    os.path.join(REPO_ROOT, "led-name-badge-ls32", "led-badge-11x44.py"),
+]) or os.path.join(REPO_ROOT, "led-name-badge-ls32", "led-badge-11x44.py")
 
 # ==============================================================================
 # CRISP 5x7 PIXEL BITMAP FONT + 7x7 PIXEL EMOJIS / ICONS
@@ -6577,6 +6607,12 @@ def flash_to_badge(png_paths, speeds, python_bin, flasher_script):
     if not os.path.exists(flasher_script):
         sys.stdout.flush()  # keep our own log lines ahead of the error below
         print(f"[!] Flasher script not found at: {flasher_script}", file=sys.stderr)
+        print(
+            "    Setup: git clone https://github.com/fossasia/led-name-badge-ls32\n"
+            "    next to this repo (or inside it), then either run from there or\n"
+            "    pass --flasher /path/to/led-badge-11x44.py / set $LED_BADGE_FLASHER.",
+            file=sys.stderr,
+        )
         sys.exit(1)
     py = python_bin if os.path.exists(python_bin) else sys.executable
     modes_arg = ",".join(["5"] * len(png_paths))
