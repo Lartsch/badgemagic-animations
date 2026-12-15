@@ -37,27 +37,27 @@ Prerequisites: `git`, `python3` (with `venv` support — on Debian/Ubuntu:
 ```bash
 git clone https://github.com/Lartsch/badgemagic-animations.git
 cd badgemagic-animations
-chmod +x setup
-./setup
+chmod +x setup.sh
+./setup.sh
 
 venv/bin/python led_badge.py --list          # every effect + text/notes info
 venv/bin/python led_badge.py plasma --preview # in-terminal animated preview
 venv/bin/python led_badge.py starfield --gif --frames 120 --outdir out
 ```
 
-`setup` creates `./venv` and installs **everything that has to run** — the
+`setup.sh` creates `./venv` and installs **everything that has to run** — the
 engine's `numpy`/`Pillow` *and* the flash tool's `pyusb`/`pyserial` — clones
 the FOSSASIA flash tool into `./led-name-badge-ls32/`, verifies both paths
 resolve, and offers the udev rule for passwordless flashing.
 
-> **Linux only (for now):** `setup` is a bash script and follows the Linux
+> **Linux only (for now):** `setup.sh` is a bash script and follows the Linux
 > path (paths, `venv`, `udev`). It should work on Windows too with minor
 > adjustments — the steps are identical and dependency-free; just do them by
 > hand following the script (`venv`, `pip install -r requirements.txt`, clone
 > the flasher, point `--flasher` at it), or run it under Git Bash / WSL
 > first and adjust what complains.
 
-Prefer it manual? Every step is linear in the `setup` script and
+Prefer it manual? Every step is linear in the `setup.sh` script and
 `led_badge.py` merely discovery-searches those locations (`--python` /
 `--flasher` flags, `$LED_BADGE_PYTHON` / `$LED_BADGE_FLASHER`,
 `./venv` + `./led-name-badge-ls32`, then the classic sibling layout) — do it
@@ -66,7 +66,7 @@ how you like, the script shows where.
 ## Flashing the badge
 
 Flashing uses the upstream FOSSASIA flash tool, which is *referenced, not
-vendored* — `./setup` already cloned it into `./led-name-badge-ls32/` and
+vendored* — `./setup.sh` already cloned it into `./led-name-badge-ls32/` and
 `led_badge.py` finds it there (manual layout: clone it next to this repo, or
 point `--flasher` / `$LED_BADGE_FLASHER` at it; the udev rule for
 passwordless flashing lives inside that repo:

@@ -3,8 +3,8 @@
 #
 #   git clone https://github.com/Lartsch/badgemagic-animations.git
 #   cd badgemagic-animations
-#   chmod +x setup
-#   ./setup
+#   chmod +x setup.sh
+#   ./setup.sh
 #
 # What it does (do it manually if you prefer -- every step is here, and
 # led_badge.py just discovery-searches these locations):
