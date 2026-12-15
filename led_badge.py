@@ -4531,14 +4531,21 @@ _PB_BUMPERS = ((3, 32), (3, 21), (3, 10))     # visited right -> centre -> left
 _PB_ARCS = (37, 34, 30, 27, 24, 19, 16, 13)   # extra zigzag dives (row 1->3->1)
 _PB_LANE = 41                                  # plunger lane column
 _PB_DIVIDER = (40, 2, 7)                       # lane divider: col 40, rows 2..7
-_PB_DRAIN_GAP = tuple(range(17, 27))           # open drain in the bottom wall
+_PB_DRAIN_GAP = tuple(range(17, 27))           # gap in the floor the pads fill
 _PB_GUARD = (7, 16, 26)                        # flipper window: row >= 7 and
                                                # 16 <= col <= 26 (13 nodes)
+_PB_SLINGS = ((9, 16), (9, 28))                # slingshot posts flanking the
+                                               # drain mouth (mirror pair, and
+                                               # neither cell is on the path)
 
-# Flipper poses.  Rest sits inside the drain gap (drain reads as cols 19..24),
-# up pivots one row into the mouth -- a pure pose change, never a flicker.
-_PB_FLIP_REST = ((10, 17), (10, 18), (10, 25), (10, 26))
-_PB_FLIP_UP = ((9, 17), (9, 18), (9, 25), (9, 26))
+# Flipper poses (review: real paddles, not 2 px stubs).  THREE cells each:
+# rest lies ON the floor row and fills the gap down to a clean 4 px drain
+# mouth (20..23); raised swaps the pair one row up -- a pure pose change,
+# never a flicker, and the resting pads are visible in EVERY frame.
+_PB_FLIP_REST = ((10, 17), (10, 18), (10, 19),
+                 (10, 24), (10, 25), (10, 26))
+_PB_FLIP_UP = ((9, 17), (9, 18), (9, 19),
+               (9, 24), (9, 25), (9, 26))
 
 def _pb_build_path():
     """Ordered node list; every step (and the closing step) is exactly 1 px."""
@@ -4581,15 +4588,23 @@ def _pb_static():
     f[:, _COLS - 1] = True
     col, r0, r1 = _PB_DIVIDER
     f[r0:r1 + 1, col] = True
+    for sr, sc in _PB_SLINGS:                   # slingshot posts by the drain
+        f[sr, sc] = True
     return f
 
 _PB_STATIC = _pb_static()
 
 def _pb_bumper_cells():
-    """The steady 5-pixel plus of each bumper (subset of its flash block)."""
+    """Steady ring of each bumper: all 8 neighbours, centre left DARK.
+
+    A pop bumper reads as a circle: ring on, centre off -- and the contact
+    flash fills the whole 3x3 (superset of the ring), so every hit visibly
+    SOLIDS a hole closed.  (Review: the old 5 px plus looked like a tick.)"""
     cells = []
     for r, c in _PB_BUMPERS:
-        cells.append(((r, c), (r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1)))
+        cells.append(tuple((r + dr, c + dc)
+                           for dr in (-1, 0, 1) for dc in (-1, 0, 1)
+                           if (dr, dc) != (0, 0)))
     return tuple(cells)
 
 _PB_BUMPER_CELLS = _pb_bumper_cells()
@@ -4611,6 +4626,18 @@ def fx_pinball(n_frames, **_):
     the left into the mid lane, drops into the drain where both flippers
     snap up for exactly the frames the ball is there and bat it back along
     the bottom to the plunger lane -- then the loop closes.
+
+    Table furniture (review: "more realistic and visually appealing"):
+        bumpers  HOLLOW RINGS (8 px, dark centre) that solidify to 3x3 on
+                 contact -- a hole closing reads as a pop, not a flicker
+        flippers THREE cell paddles resting ON the floor row, so the drain
+                 gap becomes a clean 4 px mouth (20..23); raised = one row
+                 up.  They are visible every frame, not 2 px stubs
+        slings   a post either side of the drain mouth (mirror pair, both
+                 off the ball path)
+        ball     draws a 2 cell trail behind itself -- the crawl at 1 px per
+                 frame reads as a rolling ball with momentum instead of a
+                 pixel teleporting between nodes
 
     Loop math / seam argument
     -------------------------
@@ -4639,7 +4666,8 @@ def fx_pinball(n_frames, **_):
     L = len(path)
     out = []
     for i in range(n):
-        r, c = path[(i * L) // n]
+        k = (i * L) // n
+        r, c = path[k]
         f = _PB_STATIC.copy()
         # bumpers: steady plus, 3x3 block only on contact (plus is a subset)
         for bumper, cells in zip(_PB_BUMPERS, _PB_BUMPER_CELLS):
@@ -4655,6 +4683,12 @@ def fx_pinball(n_frames, **_):
         # flippers: pose only (rest / up), driven by the ball cell
         for fr, fc in (_PB_FLIP_UP if _pb_guard(r, c) else _PB_FLIP_REST):
             f[fr, fc] = True
+        # motion trail: the two nodes behind the ball (wraps like the ball,
+        # so the seam stays bit-exact; at higher strides it fills the gap
+        # between nodes -- the ball reads as moving, not teleporting)
+        for t in (1, 2):
+            tr, tc = path[(k - t) % L]
+            f[tr, tc] = True
         f[r, c] = True                              # the ball, always on top
         out.append(f)
     return out
