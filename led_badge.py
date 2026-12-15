@@ -5047,7 +5047,7 @@ _CM_CAT_LIE = (                # asleep: ball, closed-eye slit, tail wrapped
 _CM_CAT_STAND = (               # awake, standing: four straight legs
     "#......#.#..",              # raised tail + ears
     "#.....#####.",               # tail + head
-    "#.########..",              # tail + back
+    "##########..",              # tail + back
     ".#########..",              # belly
     "..#.#..#.#..",              # four legs
     "..#.#..#.#..",              # four feet at the same spots
@@ -5055,7 +5055,7 @@ _CM_CAT_STAND = (               # awake, standing: four straight legs
 _CM_CAT_SIT = (                 # sitting upright: haunch back, chest front
     "#......#.#..",
     "#...#######.",
-    ".##########.",
+    "###########.",
     ".#####.####.",              # haunch | chest (gap = the tuck)
     "..###..#.#..",              # haunch bottom + two front legs
     "..###..#.#..",
@@ -5063,7 +5063,7 @@ _CM_CAT_SIT = (                 # sitting upright: haunch back, chest front
 _CM_CAT_RUN_A = (               # gallop STRETCHED: fore/aft legs thrown out
     "#......#.#..",
     "#.....#####.",
-    "#.#########.",
+    "###########.",
     ".##########.",
     ".#.#...#.#..",              # hind legs back, forelegs forward
     "#.#.....#.#.",              # feet stretched fore and aft
@@ -5071,7 +5071,7 @@ _CM_CAT_RUN_A = (               # gallop STRETCHED: fore/aft legs thrown out
 _CM_CAT_RUN_B = (               # gallop GATHERED: legs stacked under the belly
     "#......#.#..",
     "#.....#####.",
-    "#.#########.",
+    "###########.",
     ".##########.",
     "...##.#.#...",              # knees tucked up
     "....##.#.#..",              # feet almost together
@@ -5079,7 +5079,7 @@ _CM_CAT_RUN_B = (               # gallop GATHERED: legs stacked under the belly
 _CM_CAT_SKID = (                # braked at the hole: ears back, legs stiff
     "#.....#.#...",
     "#.....#####.",
-    "#.########..",
+    "##########..",
     ".########...",
     "..#.#..#.#..",              # stiff legs
     ".#.#.....#.#",              # feet splayed fore / aft
@@ -5087,7 +5087,7 @@ _CM_CAT_SKID = (                # braked at the hole: ears back, legs stiff
 _CM_CAT_LOOK = (                # "...the mouse vanished!" ears cocked back
     "#.....#.#...",              # one ear rolled back
     "#....#####..",               # head nudged forward
-    "#.########..",
+    "##########..",
     ".#########..",
     "..#.#..#.#..",
     "..#.#..#.#..",
@@ -5095,7 +5095,7 @@ _CM_CAT_LOOK = (                # "...the mouse vanished!" ears cocked back
 _CM_CAT_WALK_A = (              # trot, stride A
     "#......#.#..",
     "#.....#####.",
-    "#.########..",
+    "##########..",
     ".#########..",
     "..#..##..#..",
     ".#..#...#.#.",
@@ -5103,19 +5103,19 @@ _CM_CAT_WALK_A = (              # trot, stride A
 _CM_CAT_WALK_B = (              # trot, stride B (legs crossing over)
     "#......#.#..",
     "#.....#####.",
-    "#.########..",
+    "##########..",
     ".#########..",
     "...##..##...",
     "..#..##..#..",
 )
-# mouse: faces LEFT (nose at local 0, towards the cat), one round ear over
-# the head, arched back, and a thin long tail lifted up behind it
-_CM_MOUSE = ("...##.#",
-             ".####.#",
-             "#####.#",
-             ".#..##.")
-_CM_DUST_RAYS = ((-1, 0), (1, 0), (-1, -1), (1, -1))
-
+# mouse: faces LEFT (nose at local 0, towards the cat), big round ear over
+# the head, chubbier rear, little feet, and a thin tail lifted behind it.
+# Rebuilt under review ("still doesn't look like one"): clear side profile,
+# every row anchored to the one below (one connected little animal).
+_CM_MOUSE = ("..##..#",           # ear + tail tip lifted up
+             ".######",           # head behind the ear, rounded back
+             "######.",           # nose at local 0, belly behind
+             "..###..")           # feet on the ground
 _CM_POSES = (_CM_CAT_LIE, _CM_CAT_STAND, _CM_CAT_SIT, _CM_CAT_RUN_A,
              _CM_CAT_RUN_B, _CM_CAT_SKID, _CM_CAT_LOOK, _CM_CAT_WALK_A,
              _CM_CAT_WALK_B, _CM_MOUSE)
@@ -5138,27 +5138,30 @@ def fx_cat_mouse(n_frames, **_):
 
     Concept: a cat curls up asleep on the left while a mouse peeks out of its
     hole at the right edge; the cat wakes, bolts across the panel, the mouse
-    dives, the cat skids to a stop in a puff, looks around because the mouse
-    vanished, trots home, sits down and curls up again.
+    dives, the cat skids to a halt, looks around because the mouse vanished,
+    trots home, sits down and curls up again (review: no dust puff -- its
+    stray pixels sat left of the cat).
 
-    Floor = ONE filled row (row 10) with a three px gap at the right edge -
-    that gap IS the mouse hole - so the canvas above it is free: the cat gets
-    six rows (pointed ears, a head, a body, four legs and four feet, 12 px
-    wide) and the mouse five (nose at the left, one round ear, arched back,
-    thin tail).
+    Floor = ONE filled row (row 10) that stops short of the right edge: the
+    OPEN end of the ground line IS the mouse hole.  Nothing is painted in or
+    over that notch (review: the two rim dots used to float there, and any
+    cap would float too).  The canvas above is free: the cat gets six rows
+    (pointed ears, a head, a body, four legs and four feet, 12 px wide) and
+    the mouse four (nose at the left, big round ear, chubby body, feet,
+    thin tail lifted behind).
 
     Poses: LIE = curled ball with a closed-eye slit (a dark notch inside the
     ball) and the tail wrapped round the front; STAND / SIT (upright, haunch
     behind, chest in front); RUN_A / RUN_B = stretched and gathered gallop;
-    SKID with a four-pixel dust puff; LOOK with the ears cocked; and the two
-    stride poses of the trot home.
+    SKID = braked at the hole; LOOK with the ears cocked; and the two stride
+    poses of the trot home.  No dust, no particles anywhere.
 
     Beats (fractions of the loop, all windowed strictly inside (0, 1))
         0.045-0.420   the mouse is out at the hole (one rare peek window)
         0.135         cat wakes (lying -> standing pose swap)
         0.175-0.535   dash, x 2 -> 26 = 24 px over 0.36 n  (0.53 px/frame)
         0.420-0.460   mouse sinks into the hole, then is gone for good
-        0.535-0.585   skid at the hole + windowed dust puff
+        0.535-0.585   skid at the hole (no puff)
         0.585-0.645   pose shift: the mouse vanished
         0.645-0.905   trot home, x 26 -> 2 = 24 px over 0.26 n  (0.77 px/frame)
         0.905-0.945   sits down at the nap spot (SIT pose)
@@ -5172,8 +5175,8 @@ def fx_cat_mouse(n_frames, **_):
     cycles) and only lifts the body when that phase sits in [0.25, 0.5), which
     is false at u = 0, at u -> 1 and at both wake/sleep boundaries, so frame
     n-1 and frame 0 are pixel-identical: d[n-1] = 0.  Positions are floors of
-    lines with slope < 1 -> <= 1 px/frame everywhere; pose, leg and dust
-    changes are discrete swaps.  The floor is painted every frame -> blanks=0.
+    lines with slope < 1 -> <= 1 px/frame everywhere; pose and leg changes
+    are discrete swaps.  The floor is painted every frame -> blanks=0.
     """
     n = int(n_frames)
 
@@ -5194,10 +5197,13 @@ def fx_cat_mouse(n_frames, **_):
         u = i / n
         f = np.zeros((_CM_ROWS, _CM_COLS), dtype=bool)
 
-        # floor + burrow rim: static scenery, byte-identical every frame
+        # floor: static scenery, byte-identical every frame.  The hole is an
+        # OPEN notch at the panel edge: the ground line simply stops one px
+        # before the mouse's spot.  Nothing is drawn after it -- review: the
+        # old rim dots (and my first try: a lone floor cap after the gap)
+        # both left floating pixels where the mouse used to be, and ANY
+        # piece beyond the gap would be an island on its own.
         f[_CM_FLOOR, :_CM_HOLE_X0] = True
-        f[_CM_FLOOR - 1, _CM_HOLE_X0] = True
-        f[_CM_FLOOR - 1, _CM_COLS - 1] = True
 
         asleep = i < wake or i >= lie
         bob = 1 if (asleep and 0.25 <= (u * _CM_BREATH_CYCLES) % 1 < 0.5) else 0
@@ -5233,17 +5239,14 @@ def fx_cat_mouse(n_frames, **_):
             _cm_paint(f, _CM_MOUSE, 36, 6)
         elif dive_s <= i < mouse_out:
             y = 6 + min(3, i - dive_s)
-            if y <= 9:
+            # stop at y = 8: one row lower and only the top row remains,
+            # where the tail tip would strand alone over the open notch as a
+            # single floating pixel (review: no weird pixels there).
+            if y <= 8:
                 _cm_paint(f, _CM_MOUSE, 36, y)
 
-        # skid dust: rays travel exactly 1 px/phase, rise at most 2 rows,
-        # and stay behind the cat (left of x = 26) so it never lands on him
-        if dash_e <= i < skid_e:
-            r = min(i - dash_e + 1, 4)
-            for rx, ry in ((0, 0),) + _CM_DUST_RAYS:
-                xx, yy = x_hole - 5 + rx * r, 8 + ry * min(r, 2)
-                if 0 <= yy < _CM_ROWS and 0 <= xx < _CM_COLS:
-                    f[yy, xx] = True
+        # (the skid dust puff was REMOVED: review caught its four stray
+        #  pixels left of the cat right before it trots home)
         out.append(f)
     return out
 
