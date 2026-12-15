@@ -5,6 +5,8 @@ single-file effect engine (`led_badge.py`) with **69 effects**, live terminal
 preview, GIF export, playlists, portrait mode, emoji text banners and direct
 USB flashing.
 
+I want to update this regularly. Lots of ideas for other animations (and some of the existing ones need improvements).
+
 <table>
 <tr>
 <td align="center"><img src="previews/plasma.gif" width="352" alt="Multi-sine interference plasma"><br><code>plasma</code></td>
