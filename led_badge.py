@@ -4311,11 +4311,10 @@ _ROWS = 11
 _COLS = 44
 
 # --------------------------------------------------------------------------
-# drwipe.py -- replacement fx_drive (first-person infinite road) and
-# fx_pinball (legible closed ball circuit).  All module-level names are new
-# and underscore-prefixed (_ROAD_*, _PB_*); no bare NAMES/COLS, no clashes
-# with led_badge.py.  Uses _ROWS/_COLS/math/np from the host module at call
-# time only.  No RNG, no text rendering.
+# drwipe.py -- replacement fx_drive (first-person infinite road).  All
+# module-level names are new and underscore-prefixed (_ROAD_*); no bare
+# NAMES/COLS, no clashes with led_badge.py.  Uses _ROWS/_COLS/math/np from
+# the host module at call time only.  No RNG, no text rendering.
 # --------------------------------------------------------------------------
 
 # ==========================================================================
@@ -4514,184 +4513,6 @@ def fx_drive(n_frames, **_):
 
         frames.append(g)
     return frames
-
-# ==========================================================================
-# fx_pinball -- legible closed ball circuit on the 44x11 stage
-# ==========================================================================
-# Hand-authored circuit, 120 nodes, in story order:
-#   plunger/launch lane at col 41 (ball starts at (9,41) and shoots up),
-#   across the top (row 1) leftwards, a zigzag that dives through each of
-#   the three bumpers (right -> centre -> left) and also arcs down at eight
-#   in-between columns, a banking drop down the left into row 7, a run right
-#   to the drain, reaching row 9, and the two flippers snapping up exactly
-#   for the frames the ball is inside that drain zone; then the batted ball
-#   runs back along the bottom to the plunger lane and the loop closes.
-
-_PB_BUMPERS = ((3, 32), (3, 21), (3, 10))     # visited right -> centre -> left
-_PB_ARCS = (37, 34, 30, 27, 24, 19, 16, 13)   # extra zigzag dives (row 1->3->1)
-_PB_LANE = 41                                  # plunger lane column
-_PB_DIVIDER = (40, 2, 7)                       # lane divider: col 40, rows 2..7
-_PB_DRAIN_GAP = tuple(range(17, 27))           # gap in the floor the pads fill
-_PB_GUARD = (7, 16, 26)                        # flipper window: row >= 7 and
-                                               # 16 <= col <= 26 (13 nodes)
-_PB_SLINGS = ((9, 16), (9, 28))                # slingshot posts flanking the
-                                               # drain mouth (mirror pair, and
-                                               # neither cell is on the path)
-
-# Flipper poses (review: real paddles, not 2 px stubs).  THREE cells each:
-# rest lies ON the floor row and fills the gap down to a clean 4 px drain
-# mouth (20..23); raised swaps the pair one row up -- a pure pose change,
-# never a flicker, and the resting pads are visible in EVERY frame.
-_PB_FLIP_REST = ((10, 17), (10, 18), (10, 19),
-                 (10, 24), (10, 25), (10, 26))
-_PB_FLIP_UP = ((9, 17), (9, 18), (9, 19),
-               (9, 24), (9, 25), (9, 26))
-
-def _pb_build_path():
-    """Ordered node list; every step (and the closing step) is exactly 1 px."""
-    path = []
-    # 1. plunger lane: bottom-right corner, shoots straight up
-    for r in range(9, 0, -1):
-        path.append((r, _PB_LANE))
-    # 2. top run right -> left along row 1 with the zigzag dives
-    bumpers = set(c for (_r, c) in _PB_BUMPERS)
-    for c in range(40, 9, -1):
-        path.append((1, c))
-        if c in bumpers:
-            path += [(2, c), (3, c)]                   # dive THROUGH the bumper...
-            if c != _PB_BUMPERS[-1][1]:
-                path += [(2, c), (1, c)]               # ...and surface again
-        elif c in _PB_ARCS:
-            path += [(2, c), (3, c), (2, c), (1, c)]   # arc, no contact
-    # the last bumper dive stays under: the run continues into the drop
-    # 3. banking drop into the mid lane (row 7)
-    path += [(4, 10), (5, 10), (6, 10), (7, 10)]
-    path += [(7, c) for c in range(11, 18)]
-    # 4. descend to the drain, ball lands on row 9
-    path += [(8, 17), (9, 17)]
-    path += [(9, c) for c in range(18, 28)]            # drain run -> flipper bats
-    # 5. batted back along the bottom toward the plunger lane
-    path.append((8, 27))
-    path += [(8, c) for c in range(28, 41)]
-    path.append((9, 40))                               # 1 px from path[0] = (9,41)
-    return tuple(path)
-
-_PB_PATH = _pb_build_path()
-
-def _pb_static():
-    """Perimeter walls, open drain and the launch-lane divider: never change."""
-    f = np.zeros((_ROWS, _COLS), dtype=bool)
-    f[0, :] = True
-    f[_ROWS - 1, :] = True
-    f[_ROWS - 1, list(_PB_DRAIN_GAP)] = False
-    f[:, 0] = True
-    f[:, _COLS - 1] = True
-    col, r0, r1 = _PB_DIVIDER
-    f[r0:r1 + 1, col] = True
-    for sr, sc in _PB_SLINGS:                   # slingshot posts by the drain
-        f[sr, sc] = True
-    return f
-
-_PB_STATIC = _pb_static()
-
-def _pb_bumper_cells():
-    """Steady ring of each bumper: all 8 neighbours, centre left DARK.
-
-    A pop bumper reads as a circle: ring on, centre off -- and the contact
-    flash fills the whole 3x3 (superset of the ring), so every hit visibly
-    SOLIDS a hole closed.  (Review: the old 5 px plus looked like a tick.)"""
-    cells = []
-    for r, c in _PB_BUMPERS:
-        cells.append(tuple((r + dr, c + dc)
-                           for dr in (-1, 0, 1) for dc in (-1, 0, 1)
-                           if (dr, dc) != (0, 0)))
-    return tuple(cells)
-
-_PB_BUMPER_CELLS = _pb_bumper_cells()
-
-def _pb_guard(r, c):
-    """Flippers are up exactly while the ball is in the drain zone."""
-    row_min, c0, c1 = _PB_GUARD
-    return bool(r >= row_min and c0 <= c <= c1)
-
-def fx_pinball(n_frames, **_):
-    """Mini pinball table: plunger, top zigzag, three bumpers, drain, flippers.
-
-    Concept
-    -------
-    A closed, hand-authored 120-node circuit (module constant _PB_PATH) that
-    a viewer can follow: the ball is launched up the bottom-right plunger
-    lane, crosses the top, dives through each of the three bumpers in turn
-    (the 3x3 contact flash therefore always overlaps the ball), banks down
-    the left into the mid lane, drops into the drain where both flippers
-    snap up for exactly the frames the ball is there and bat it back along
-    the bottom to the plunger lane -- then the loop closes.
-
-    Table furniture (review: "more realistic and visually appealing"):
-        bumpers  HOLLOW RINGS (8 px, dark centre) that solidify to 3x3 on
-                 contact -- a hole closing reads as a pop, not a flicker
-        flippers THREE cell paddles resting ON the floor row, so the drain
-                 gap becomes a clean 4 px mouth (20..23); raised = one row
-                 up.  They are visible every frame, not 2 px stubs
-        slings   a post either side of the drain mouth (mirror pair, both
-                 off the ball path)
-        ball     draws a 2 cell trail behind itself -- the crawl at 1 px per
-                 frame reads as a rolling ball with momentum instead of a
-                 pixel teleporting between nodes
-
-    Loop math / seam argument
-    -------------------------
-    * Node index ``k = (i * L) // n_frames`` with ``L = 120``: at
-      n_frames = 120 every frame is exactly one path node, so the ball
-      advances exactly 1 px per frame; ``k(i+n) == k(i) mod L`` exactly, so
-      frame n reproduces frame 0 picture-for-picture.
-    * Seam: ``k(n-1) = 120 - ceil(120/n)``, i.e. the last frame sits
-      `ceil(120/n)` ordinary nodes before path[0], and path[-1] (9,40) is
-      itself exactly one pixel from path[0] (9,41) -- the wrap is an
-      ordinary step of the same size as every other step.
-    * Bumper flash = ball within Chebyshev distance 1 of the bumper centre:
-      exactly 9 nodes per loop -> 9/120 flashed frames (one contact flash per
-      bumper approach-and-leave, always on real contact).
-    * Flipper pose = _pb_guard(): exactly 13 nodes -> 13/120 raised frames,
-      one decisive raise and one lower per loop, far from the seam.
-    * Walls, drain, divider and unlit bumpers come from _PB_STATIC, drawn
-      identically every frame -> static scenery never flickers; the ball is
-      drawn last so every overlap (ball on bumper / on flipper) is explicit.
-      Blanks are impossible (the frame always contains the walls).
-    """
-    n = int(n_frames)
-    if n < 1:
-        n = 1
-    path = _PB_PATH
-    L = len(path)
-    out = []
-    for i in range(n):
-        k = (i * L) // n
-        r, c = path[k]
-        f = _PB_STATIC.copy()
-        # bumpers: steady plus, 3x3 block only on contact (plus is a subset)
-        for bumper, cells in zip(_PB_BUMPERS, _PB_BUMPER_CELLS):
-            br, bc = bumper
-            lit = abs(r - br) <= 1 and abs(c - bc) <= 1
-            if lit:
-                for dr in (-1, 0, 1):
-                    for dc in (-1, 0, 1):
-                        f[br + dr, bc + dc] = True
-            else:
-                for cr, cc in cells:
-                    f[cr, cc] = True
-        # flippers: pose only (rest / up), driven by the ball cell
-        for fr, fc in (_PB_FLIP_UP if _pb_guard(r, c) else _PB_FLIP_REST):
-            f[fr, fc] = True
-        # motion trail: the two nodes behind the ball (wraps like the ball,
-        # so the seam stays bit-exact; at higher strides it fills the gap
-        # between nodes -- the ball reads as moving, not teleporting)
-        for t in (1, 2):
-            tr, tc = path[(k - t) % L]
-            f[tr, tc] = True
-        f[r, c] = True                              # the ball, always on top
-        out.append(f)
-    return out
 
 # =============================================================================
 # fx_ufo -- "landscape abduction gag"
@@ -5791,7 +5612,6 @@ EFFECTS = {
     "drive":       (fx_drive,       8, False, "Night drive: a car cruises rolling hills past swaying street lamps"),
     "ufo":         (fx_ufo,         8, False, "A saucer slides in, beams up a cow and exits stage right"),
     "jelly":       (fx_jelly,       8, False, "Jellyfish drifting on a current, wrapping both panel edges"),
-    "pinball":     (fx_pinball,     8, False, "Mini pinball: ball banks off bumpers, flippers guard the drain"),
     "cat-mouse":   (fx_cat_mouse,   8, False, "Cartoon gag: a cat bolts after a mouse and trots back to nap"),
     "tank":        (fx_tank,        8, False, "Tank hunts a man on a one-row floor: duck, hit, rise, two shells"),
     "moon":        (fx_moon,        8, False, "Moonrise over a one-row floor; a wolf howls while the moon is high"),
