@@ -51,13 +51,13 @@ DEFAULT_PYTHON = _first_existing([
     os.environ.get("LED_BADGE_PYTHON"),
     os.path.join(_SCRIPT_DIR, "venv", "bin", "python"),
     os.path.join(REPO_ROOT, "venv", "bin", "python"),
-]) or os.path.join(REPO_ROOT, "venv", "bin", "python")
+]) or os.path.join(_SCRIPT_DIR, "venv", "bin", "python")
 
 DEFAULT_FLASHER = _first_existing([
     os.environ.get("LED_BADGE_FLASHER"),
     os.path.join(_SCRIPT_DIR, "led-name-badge-ls32", "led-badge-11x44.py"),
     os.path.join(REPO_ROOT, "led-name-badge-ls32", "led-badge-11x44.py"),
-]) or os.path.join(REPO_ROOT, "led-name-badge-ls32", "led-badge-11x44.py")
+]) or os.path.join(_SCRIPT_DIR, "led-name-badge-ls32", "led-badge-11x44.py")
 
 # ==============================================================================
 # CRISP 5x7 PIXEL BITMAP FONT + 7x7 PIXEL EMOJIS / ICONS
