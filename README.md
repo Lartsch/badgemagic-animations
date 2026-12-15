@@ -11,7 +11,7 @@ USB flashing.
 <td align="center"><img src="previews/subwoofer.gif" width="352" alt="Dense dot mosaic pulsing in dots only: every kick bursts a 1px-gap wave outward from the centre"><br><code>subwoofer</code></td>
 </tr>
 <tr>
-<td align="center"><img src="previews/starfield.gif" width="352" alt="Center-emergence starfield"><br><code>starfield</code></td>
+<td align="center"><img src="previews/pulse2.gif" width="352" alt="TEMP pulse variant: same ripple physics, improved heart seed"><br><code>pulse2</code></td>
 <td align="center"><img src="previews/fire.gif" width="352" alt="Licking flame tongues with rising ember sparks"><br><code>fire</code></td>
 </tr>
 </table>
