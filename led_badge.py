@@ -6753,12 +6753,15 @@ def main():
         if args.flash:
             # 8 KB is a *flash* concern only (66 B per frame + 64 B header, shared
             # across all slots) — preview, GIF and plain playlist output have no
-            # reason to be throttled by it.
+            # reason to be throttled by it.  Playlists are included (review): a
+            # playlist merges into ONE slot, so its wallet is the SAME 123 total
+            # frames — k effects x MIN(120, 123 // k) fits by construction.
             frames_per_effect = min(120, max(1, MAX_FRAMES_SINGLE // len(selected)))
             if len(selected) > 1:
                 print(
                     f"[*] Auto-budgeted {frames_per_effect} frames/effect to fit "
-                    f"{FLASH_LIMIT} byte badge flash across {len(selected)} effect(s)."
+                    f"{FLASH_LIMIT} byte badge flash across {len(selected)} effect(s)"
+                    f"{', merged into one playlist slot' if args.playlist else ''}."
                 )
         else:
             frames_per_effect = 120

@@ -70,6 +70,36 @@ venv/bin/python led_badge.py all --playlist --flash        # one merged slot
 `--flash` auto-budgets `--frames` so the payload fits the badge's 8 KB flash
 (66 B/frame shared across all slots) and reports headroom before writing.
 
+### How the 8 KB divides
+
+The badge's flash holds **one** config blob: a fixed 64-byte header (which
+already stores every slot's metadata — slot *count* is nearly free) plus the
+concatenated bitmap data of the slots you flash. Data costs **66 bytes per
+frame, drawn from one shared pool**:
+
+| flash | total frames | bytes written | headroom |
+|---|---|---|---|
+| `plasma` (default) | 120 | 7,920 + 64 → **8,000** B | 192 B |
+| `plasma` + `fire` (auto-budget 61+61) | 122 | 8,116 → **8,128** B | 64 B |
+| `plasma fire --playlist --frames 60` (merged) | 120 | 7,920 + 64 → **8,000** B | 192 B |
+| all 8 slots (auto-budget 15 each) | 120 | 7,920 + 64 → **8,000** B | 192 B |
+
+Two animations fit because they share the pool — 60+60 frames costs exactly
+the *same* bytes as one 120-frame animation; the wallet is **123 total frames
+(≈8,192 B)**, never per-slot. `--flash` splits it automatically (`123 ÷
+effects`), and if a payload is ever too big the upstream tool refuses before
+sending anything: *"Writing more than 8192 bytes damages the display!
+Nothing written."*
+
+> Note: a flash rewrites the whole config — slots you *don't* include are
+> left empty afterwards.
+
+**Going wide vs. going long:** at 8 slots every effect is rendered as its
+complete 15-frame loop (≈1 s per pass on the badge) — nothing is clipped
+or broken, but animations cycle much faster than the default 120-frame
+render (≈8 s). Budget multi-slot flashes for motion *type* rather than
+duration, or use `--playlist` when you want one long sequence.
+
 The flash tool is located in this order — first hit wins:
 
 1. `--flasher /path/to/led-badge-11x44.py` / `--python /path/to/python`
@@ -177,3 +207,7 @@ requirements.txt numpy + Pillow
 - USB flash tool: [fossasia/led-name-badge-ls32](https://github.com/fossasia/led-name-badge-ls32)
 - Pixel-art templates: [fossasia/badgemagic-art](https://github.com/fossasia/badgemagic-art)
 - More tools & web editors: see `RESOURCES.md` in the workspace root
+
+## License
+
+[MIT](LICENSE) — use it, flash it, fork it.
