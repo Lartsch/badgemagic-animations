@@ -1821,14 +1821,20 @@ def fx_subwoofer(n_frames, **_):
       spacing, so the hop is unmistakable) and falls straight back when the
       front leaves: the whole dotted field ripples away from the centre and
       is still again before the next thump.
-    * 6 beats per loop: the tempo sits between the too-slow 4-beat and the
-      too-fast 8-beat reviews; the wider band (1.6 px) plus an 18%
-      amplitude fade-in make every hop ease in instead of snapping.
-    * One front at a time: the band is fully faded before the loop point
-      and the amplitude ramps in over the first 18% of the beat, so the
-      front's reset to the centre is invisible.  Every phase comes from
-      u = f / n_frames and beats are an integer per loop -> perfect seam at
-      any frame count.
+    * 7 beats per loop: 6 sat between too-slow 4 and too-fast 8, the last
+      speed review said 'increase speed again' -> 7.
+    * ZERO handoff gap (review: "the delay between one wave ending and next
+      one starting should be 0" / "so it looks smooth and continuous"): the
+      amplitude gates are gone AND the travel is tuned to the motion
+      threshold.  The last outer dot sits at 22.07 px; shifting a whole
+      cell needs a ~0.7 px shove, which the 2.2 px crest delivers until the
+      front reaches ~24.1 px.  The front crosses 1 -> 24 px per beat, so
+      every sampled frame -- including the last frame before the loop point
+      -- has the outgoing wave still shoving the edge dots at the very
+      instant the incoming wave kicks the centre dots: motion on EVERY
+      frame of EVERY beat, audited at n=30..240.
+    * One front at a time, every phase from u = f / n_frames and beats an
+      integer per loop -> perfect seam at any frame count.
     """
     cx, cy = W_PHYS / 2 - 0.5, (H - 1) / 2
     y, x = np.mgrid[0:H, 0:W_PHYS]
@@ -1841,26 +1847,32 @@ def fx_subwoofer(n_frames, **_):
                                                # dots (was 88 at 3 px pitch)
 
 
-    BEATS = 6                            # integer beats per loop (seam-proof)
-    R0, R1 = 1.0, 27.0                   # front: dead centre -> past corner
+    BEATS = 7                            # integer beats per loop (seam-proof)
+    R0, R1 = 1.0, 24.0                   # front: dead centre -> edge-handoff
+                                           # point.  Last outer dot sits at
+                                           # 22.07 px and a cell-shifting shove
+                                           # needs p >= ~0.7 -> the front may
+                                           # reach 24.1 px before the edge dots
+                                           # go still; 24.0 keeps the final
+                                           # sampled frame of EVERY beat on the
+                                           # visible side of that limit (measured:
+                                           # 1-frame gaps at R1=25), while the
+                                           # next wave kicks the centre at b=0 ->
+                                           # ZERO handoff delay
     SIGMA, AMP = 2.2, 1.5                # wider crest + trimmed hop: on the
                                            # 2 px lattice the neighbour-distance
                                            # bound caps the shift (max inter-dot
                                            # push difference must stay < 1 px or
                                            # dots would occupy the same cell)
-    RAMP = 0.18                          # wave fade-in (burst eases out)
-    FADE_AT, FADE_W = 20.0, 4.0          # front dies 20..24 px from centre
-
-    def smooth(t):
-        t = min(1.0, max(0.0, t))
-        return t * t * (3.0 - 2.0 * t)
 
     frames = []
     for f in range(n_frames):
         b = ((f / n_frames) * BEATS) % 1.0
         wave = R0 + (R1 - R0) * b
-        push = (AMP * np.exp(-((dist - wave) / SIGMA) ** 2)
-                * smooth(b / RAMP) * smooth((FADE_AT + FADE_W - wave) / FADE_W))
+        # no fade-in / fade-out gates at all (review: "the delay between one
+        # wave ending and next one starting should be 0") -- one wave's last
+        # visible frame and the next burst are the same instant.
+        push = AMP * np.exp(-((dist - wave) / SIGMA) ** 2)
         nx = np.floor(x + ux * push + 0.5)
         ny = np.floor(y + uy * push + 0.5)
         ok = (grille & (nx >= 0) & (nx < W_PHYS) & (ny >= 0) & (ny < H))
