@@ -114,7 +114,8 @@ def build_gallery(groups, prose=True):
 
 _NOTE = (
     "%d effects — every GIF above is rendered from the current source:\n"
-    "run `python gen_previews.py` after a change and the gallery updates itself.\n"
+    "run `venv/bin/python gen_previews.py` after a change and the gallery\n"
+    "updates itself.\n"
 )
 
 

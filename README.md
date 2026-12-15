@@ -59,78 +59,67 @@ adjust the script.
 ## Flashing the badge
 
 Flashing uses the upstream FOSSASIA flash tool, which is *referenced, not
-vendored* — `./setup.sh` already cloned it into `./led-name-badge-ls32/` and
-`led_badge.py` finds it there (manual layout: clone it next to this repo, or
-point `--flasher` / `$LED_BADGE_FLASHER` at it; the udev rule for
-passwordless flashing lives inside that repo:
-`99-led-badge-44x11.rules`).
-
-```bash
-# separate slots: the badge switches between them with its own mode
-venv/bin/python led_badge.py plasma fire matrix --flash
-
-# ONE merged slot: same byte budget, but the effects play back-to-back
-# in order as a single sequence
-venv/bin/python led_badge.py plasma fire --playlist --flash
-
-# flashing 'all' works but is generally not recommended: with the whole
-# budget spread across 68 effects, every single one drops to 15 frames
-```
-
-
-**Flashing trouble?** USB/serial quirks are the flasher's domain: check
-[github.com/fossasia/led-name-badge-ls32](https://github.com/fossasia/led-name-badge-ls32)
-first — its README and issue tracker cover device-permission errors,
-`udev` rules, drivers, method selection (`hidapi`/`libusb`/`serial`) and
-recovery. This tool only builds the bitmap and drives that script's CLI, so
-"badge not found / permission denied / device not writable" questions live
-there (search past issues before asking).
-
-`--flash` auto-budgets `--frames` so the payload fits the badge's 8 KB flash
-(66 B/frame shared across all slots) and reports headroom before writing.
-
-### How the 8 KB divides
-
-The badge's flash holds **one** config blob: a fixed 64-byte header (which
-already stores every slot's metadata — slot *count* is nearly free) plus the
-concatenated bitmap data of the slots you flash. Data costs **66 bytes per
-frame, drawn from one shared pool**:
-
-| flash | total frames | bytes written | headroom |
-|---|---|---|---|
-| `plasma` (default) | 120 | 7,920 + 64 → **8,000** B | 192 B |
-| `plasma` + `fire` (auto-budget 61+61) | 122 | 8,116 → **8,128** B | 64 B |
-| `plasma fire --playlist --frames 60` (merged) | 120 | 7,920 + 64 → **8,000** B | 192 B |
-| all 8 slots (auto-budget 15 each) | 120 | 7,920 + 64 → **8,000** B | 192 B |
-
-Two animations fit because they share the pool — 60+60 frames costs exactly
-the *same* bytes as one 120-frame animation; the wallet is **123 total frames
-(≈8,192 B)**, never per-slot. `--flash` splits it automatically (`123 ÷
-effects`), and if a payload is ever too big the upstream tool refuses before
-sending anything: *"Writing more than 8192 bytes damages the display!
-Nothing written."*
-
-> Note: a flash rewrites the whole config — slots you *don't* include are
-> left empty afterwards.
-
-**Warning:** flashing multiple effects at once is *supported* but not
-  recommended for the best display — each animation is re-rendered at fewer
-  frames (see below); for top quality flash fewer effects, or one merged
-  playlist. **Going wide vs. going long:** at 8 slots every effect is rendered as its
-complete 15-frame loop (≈1 s per pass on the badge) — nothing is clipped
-or broken, but animations cycle much faster than the default 120-frame
-render (≈8 s). Budget multi-slot flashes for motion *type* rather than
-duration, or use `--playlist` when you want one long sequence.
-
-The flash tool is located in this order — first hit wins:
+vendored* — `./setup.sh` cloned it into `./led-name-badge-ls32/` and
+`led_badge.py` finds it there. It is located in this order — first hit wins:
 
 1. `--flasher /path/to/led-badge-11x44.py` / `--python /path/to/python`
 2. `$LED_BADGE_FLASHER` / `$LED_BADGE_PYTHON`
 3. `led-name-badge-ls32/` inside this repo
 4. `led-name-badge-ls32/` next to this repo (the classic sibling layout)
 
-and the python running the flasher falls back to your current interpreter if
-no venv is found.
+If no venv is found, the flasher runs on your current interpreter; the udev
+rule for passwordless flashing (`99-led-badge-44x11.rules`) lives inside the
+flasher repo.
+
+```bash
+# separate slots: the badge switches between them with its own mode
+venv/bin/python led_badge.py plasma fire matrix --flash
+
+# ONE merged slot: same byte budget, effects play back-to-back in order
+venv/bin/python led_badge.py plasma fire --playlist --flash
+
+# 'all' works too, but drops every effect to 15 frames -- generally not
+# recommended for the best display
+```
+
+**Flashing trouble?** USB/serial quirks are the flasher's domain: check
+[github.com/fossasia/led-name-badge-ls32](https://github.com/fossasia/led-name-badge-ls32)
+first — its README and issue tracker cover device-permission errors,
+`udev` rules, drivers, method selection (`hidapi`/`libusb`/`serial`) and
+recovery ("badge not found / permission denied / device not writable" lives
+there; search past issues before asking).
+
+### How the 8 KB divides
+
+`--flash` auto-budgets `--frames` to the flash size and reports headroom
+before writing. The badge's flash holds **one** config blob: a fixed
+64-byte header (all 8 slots' metadata lives there — slot *count* is nearly
+free) plus the concatenated bitmap data of the slots you flash. Data costs
+**66 bytes per frame, drawn from one shared pool**:
+
+| flash | total frames | bytes written | headroom |
+|---|---|---|---|
+| `plasma` (default) | 120 | 7,920 + 64 → **8,000** B | 192 B |
+| `plasma` + `fire` (auto-budget 61+61) | 122 | 8,052 + 64 → **8,128** B | 64 B |
+| `plasma fire --playlist --frames 60` (merged) | 120 | 7,920 + 64 → **8,000** B | 192 B |
+| all 8 slots (auto-budget 15 each) | 120 | 7,920 + 64 → **8,000** B | 192 B |
+
+Two animations fit because they share the pool — 60+60 frames costs exactly
+the *same* bytes as one 120-frame animation; the wallet is **123 total
+frames** (of the 8,192-byte cap), never per-slot. `--flash` splits it
+automatically (`123 ÷ effects`), and if a payload is ever too big the
+upstream tool refuses before sending anything: *"Writing more than 8192
+bytes damages the display! Nothing written."*
+
+> A flash rewrites the whole config — slots you *don't* include are left
+> empty.
+
+> **Warning:** flashing many effects at once is *supported* but not
+> recommended for the best display: each animation is re-rendered at fewer
+> frames — at 8 slots that's 15 frames (≈1 s per pass instead of ≈8 s).
+> Nothing is clipped or broken: every effect regenerates its complete loop —
+> it just reads coarser and cycles faster. **For top quality, flash fewer
+> effects at a time.**
 
 ## The effect gallery
 
@@ -196,7 +185,8 @@ no venv is found.
 </table>
 
 68 effects — every GIF above is rendered from the current source:
-run `python gen_previews.py` after a change and the gallery updates itself.
+run `venv/bin/python gen_previews.py` after a change and the gallery
+updates itself.
 
 <!-- END GENERATED: EFFECTS -->
 
@@ -218,17 +208,16 @@ the gallery can never drift from the code it documents.
 
 ```
 led_badge.py     the engine: font, every effect, preview/GIF/flash pipeline
+setup.sh         one-command installer (venv + deps + flasher clone)
 gen_previews.py  renders previews/<effect>.gif for all effects + syncs README
 previews/        generated GIF gallery (never hand-edit)
-requirements.txt numpy + Pillow
+requirements.txt numpy, Pillow, pyusb, pyserial
 ```
 
 ## Credits & links
 
 - Badge ecosystem & firmware: [badgemagic (FOSSASIA)](https://badgemagic.fossasia.org)
 - USB flash tool: [fossasia/led-name-badge-ls32](https://github.com/fossasia/led-name-badge-ls32)
-- Pixel-art templates: [fossasia/badgemagic-art](https://github.com/fossasia/badgemagic-art)
-- More tools & web editors: see `RESOURCES.md` in the workspace root
 
 ## License
 
