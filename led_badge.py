@@ -4942,22 +4942,33 @@ def _wp_blade(step):
             last = (x, y)
     return frozenset(out)
 
+def _wp_spray(r, c):
+    """Pseudorandom 32 bit mix of the cell -- no lattice, no repetition.
+
+    The old (r*9 + c*7) % field draws visible diagonal stripes (the review
+    caught them as "too ordered").  This is the classic xorshift-multiply
+    mix: fully deterministic (module rule: no RNG) but spatially
+    scrambled, so the droplets read as spray spatter, not wallpaper."""
+    h = (r * 73856093) ^ (c * 19349663)
+    h = (h ^ (h >> 13)) * 1274126177 & 0xFFFFFFFF
+    return h
+
 def _wp_droplets():
     """Rain drops, ONLY inside the swept area (review: no rain outside).
 
-    Dense hash (mod 11: ~35 survivors) over ALL 11 rows -- dropping the dashboard gave the
-    glass its last row back -- then intersected with the union of all 120
-    stride steps: every survivor is wiper-reachable, and any hash cell the
-    blades can never touch dies at import instead of showing up as a frozen
-    dot.  Static scenery: the frame itself never flickers (only the clean/
-    wet test below toggles droplets, always as part of a sweep)."""
+    Sprayed field over ALL 11 rows: every cell whose _wp_spray hash lands
+    on 1/9, intersected with the union of all 120 stride steps -- every
+    survivor is wiper-reachable, and any sprayed cell the blades can never
+    touch dies at import instead of showing as a frozen dot.  Static
+    scenery: the frame itself never flickers (only the clean/wet test below
+    toggles droplets, always as part of a sweep)."""
     swept = set()
     for s in range(_WP_STEPS):
         swept |= set(_wp_blade(s))
     return tuple((r, c)
                  for r in range(_WP_ROWS)
                  for c in range(_WP_COLS)
-                 if (r * 9 + c * 7) % 11 == 0 and (r, c) in swept)
+                 if _wp_spray(r, c) % 9 == 0 and (r, c) in swept)
 
 _WIPER_DROPLETS = _wp_droplets()
 
