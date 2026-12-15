@@ -477,7 +477,36 @@ def fx_matrix(n_frames, **_):
     return frames
 
 def fx_starfield(n_frames, **_):
+    """3D perspective warp starfield with periodic depth (100% seamless)."""
+    rng = random.Random(42)
+    stars = [
+        (rng.uniform(-22, 22), rng.uniform(-5.5, 5.5), rng.random(), rng.choice([1, 2]))
+        for _ in range(44)
+    ]
+    frames = []
+    for f in range(n_frames):
+        grid = np.zeros((H, W_PHYS), dtype=bool)
+        u = f / n_frames
+        for sx0, sy0, p0, cycles in stars:
+            p = (p0 + u * cycles) % 1.0
+            z = 1.0 - p * 0.93
+            sx = int(round(21.5 + sx0 / z))
+            sy = int(round(5.0 + sy0 / z))
+            if 0 <= sx < W_PHYS and 0 <= sy < H:
+                grid[sy, sx] = True
+                if z < 0.38:
+                    trail_x = sx + (1 if sx >= 22 else -1)
+                    if 0 <= trail_x < W_PHYS:
+                        grid[sy, trail_x] = True
+        frames.append(grid)
+    return frames
+
+def fx_starfield2(n_frames, **_):
     """3D perspective warp starfield -- round 6: the rated-good base plus
+
+    SAVED AS starfield2 (review: "save the current state as a new
+    animation starfield2, then work on the original starfield more"):
+    the center-origin polar research line in its final shipped state.
     exactly the three review asks, nothing else (seam exact).
 
     Review history: round 3 ("got better but still not like one") is the
@@ -6024,7 +6053,8 @@ EFFECTS = {
     "plasma":       (fx_plasma,       8, False, "Multi-sine interference plasma"),
     "fire":         (fx_fire,         8, False, "Licking flame tongues with rising ember sparks"),
     "matrix":       (fx_matrix,       7, False, "Periodic digital rain with shimmering trails"),
-    "starfield":    (fx_starfield,    8, False, "3D warp starfield: depth streaks fly past a banking camera"),
+    "starfield":    (fx_starfield,    8, False, "3D perspective warp starfield with streaks"),
+    "starfield2":   (fx_starfield2,   8, False, "ALT starfield: center-origin polar rays off one emitter pixel, ramped depth speed"),
     "warp":         (fx_warp,         8, False, "Hyperspace vector speed-lines from vanishing point"),
     "tunnel":       (fx_tunnel,       8, False, "90s demoscene XOR checkerboard wormhole"),
     "raypulse":     (fx_raypulse,     8, False, "Warp dashes streaming outward along 8 converging rays"),
