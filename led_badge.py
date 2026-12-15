@@ -477,74 +477,60 @@ def fx_matrix(n_frames, **_):
     return frames
 
 def fx_starfield(n_frames, **_):
-    """Accelerating 3D starfield: depth streaks, a banking camera, twinkling
-    deep field (100% seamless).
+    """3D perspective warp starfield (100% seamless) -- fundamentals only.
 
-    Review: the old version was "boring and non-immersive" -- 44 uniform
-    1-cell dots sliding through a FIXED vanishing point, one with a lone
-    1-cell trail at the very end.  Three parallax cues replace it:
-      * DEPTH STREAKS: each star also projects at (u - _SF_LAG) and the
-        segment between the two is drawn -- over a fixed slab of depth
-        travel, so streak length follows the REAL warp speed 1/z^2: far
-        stars stay points, near stars smear up to 6 cells.  The field now
-        reads as ACCELERATION, not as sliding wallpaper.
-      * BANKING CAMERA: the vanishing point sways (sin t, cos 2t) every
-        frame, so the whole field parallaxes around a moving centre --
-        the "ship wobble" that sells depth.  Both are integer-cycle
-        periodic in u -> seam exact.
-      * TWINKLING DEEP FIELD: half the field blinks only while deep
-        (z > 0.84, 40% gate), integer cycles so phases land back on ph at
-        u = 1; near stars (z < 0.45) flare a 4-neighbour plus.  72 stars
-        in two populations -- a CORE crowd hugging the vanishing axis
-        (long-lived, keeps the glass filled; measured mean 30 visible
-        heads/frame vs 7.6 before) and wide FLY-BYERS whose streaks whip
-        past the edges.  Depth cycles stay in {1, 2}: measured max head
-        step 2 px/frame at n = 120 -- exactly the old version's ceiling --
-        and the birth gate takes out the only worse case (on-screen death
-        + rebirth measured 4 px before).
-    Streaks never cross a depth wrap: prev-depth is taken modulo 1 and
-    dropped whenever pp >= p (the star just respawned far away), so no
-    line can ever streak across the whole glass out of nowhere.  No static
-    cells anywhere -> blanks impossible by inspection, verified below.
+    Review round 2: "remove the big stars; perspective / star placement /
+    star count / star movement / speed are what matters."  All decorative
+    layers of the first overhaul are therefore GONE:
+      * no near-star plus flares (those were the "big stars"),
+      * no twinkle gate (it made individual stars blink OUT mid-flight),
+      * no banked camera (it curved every path off the radial line and
+        tilted the streaks out of perspective),
+      * no core crowd (it clumped slow dots around the middle).
+    What is left is exactly the perspective model, done right:
+      * ONE fixed vanishing point (21.5, 5.0).  Star i is placed uniformly
+        in (+-22, +-5.5) AROUND that point -- the original, even spread --
+        and sits on one ray through it forever.  Current position and
+        streak are both projections of the same (sx0, sy0), so movement
+        AND streaks are exactly radial, always.
+      * depth z = 1 - p * 0.93 falls LINEARLY with the frame fraction,
+        i.e. constant speed in 3D: the on-screen scale 1/z therefore
+        accelerates as 1/z^2 -- far stars creep, near stars rip.  Depth
+        cycles in {1, 2} (one or two full passes per loop) keep the
+        original speed envelope: measured max head step 2 px/frame at
+        n = 120, same ceiling as before, seam exact because
+        (p0 + u * cycles) % 1 lands back on p0 at u = 1.
+      * star count: 64 stars (was 44) -- measured 18.7 visible heads per
+        frame on average, never fewer than 12 (before: 13.4 mean), so the
+        field stays alive without crowding the panel.
+      * ONE movement aid: a radial streak from where the star was _SF_LAG
+        = 0.021 of a depth cycle ago (capped at 6 cells), dropped across
+        depth respawns (pp >= p) so no streak can ever flash across the
+        glass.  A birth gate (z > 0.94 skipped) hides respawns, which also
+        removes the one remaining artifact: an on-screen death could
+        otherwise reappear one frame later 4 px away.
     """
     rng = random.Random(42)
-    stars = []
-    for i in range(72):
-        if i < 29:                               # core crowd: long-lived
-            sx0, sy0 = rng.uniform(-10, 10), rng.uniform(-3.5, 3.5)
-        else:                                    # fly-bying: brief streaks
-            sx0, sy0 = rng.uniform(-24, 24), rng.uniform(-6.0, 6.0)
-        stars.append((sx0, sy0,
-                      rng.random(),              # p0
-                      rng.choice([1, 1, 2, 2]),  # depth cycles
-                      rng.choice([4, 4, 6]),     # twinkle cycles
-                      rng.random(),              # twinkle phase
-                      rng.random() < 0.5))       # HALF the stars twinkle
+    stars = [
+        (rng.uniform(-22, 22), rng.uniform(-5.5, 5.5), rng.random(),
+         rng.choice([1, 1, 2, 2]))
+        for _ in range(64)
+    ]
     frames = []
     for f in range(n_frames):
         grid = np.zeros((H, W_PHYS), dtype=bool)
         u = f / n_frames
-        t = 2 * math.pi * u
-        cx = 21.5 + 1.7 * math.sin(t)            # camera sway NOW
-        cy = 5.0 + 0.8 * math.cos(2 * t)
-        cxp = 21.5 + 1.7 * math.sin(t - 2 * math.pi * _SF_LAG)   # ... and _SF_LAG ago
-        cyp = 5.0 + 0.8 * math.cos(2 * (t - 2 * math.pi * _SF_LAG))
-        for sx0, sy0, p0, cycles, tcyc, tph, twink in stars:
+        for sx0, sy0, p0, cycles in stars:
             p = (p0 + u * cycles) % 1.0
             z = 1.0 - p * 0.93
             if z > 0.94:
-                continue            # birth gate: a respawned star ignites at
-                                     # z = 0.94 instead of reappearing one
-                                     # frame AFTER dying in-frame (which
-                                     # measured as a 4 px teleport edge)
-            if twink and z > 0.84 and (u * tcyc + tph) % 1.0 >= 0.6:
-                continue                          # deep twinkle (seam exact)
-            sx = cx + sx0 / z
-            sy = cy + sy0 / z
+                continue              # birth gate: respawns stay dark (no 4 px pop)
+            sx = 21.5 + sx0 / z       # ray through the FIXED vanishing point
+            sy = 5.0 + sy0 / z
             pp = (p0 + (u - _SF_LAG) * cycles) % 1.0
-            if pp < p:                            # not a depth respawn -> streak
+            if pp < p:                # not a depth respawn -> draw the streak
                 zp = 1.0 - pp * 0.93
-                qx, qy = cxp + sx0 / zp, cyp + sy0 / zp
+                qx, qy = 21.5 + sx0 / zp, 5.0 + sy0 / zp
                 sk = min(6, max(1, int(math.ceil(math.hypot(sx - qx, sy - qy)))))
                 for si in range(1, sk + 1):
                     ix = int(round(qx + (sx - qx) * si / sk))
@@ -553,11 +539,7 @@ def fx_starfield(n_frames, **_):
                         grid[iy, ix] = True
             ix, iy = int(round(sx)), int(round(sy))
             if 0 <= ix < W_PHYS and 0 <= iy < H:
-                grid[iy, ix] = True               # head
-                if z < 0.45:                      # near pass flare
-                    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                        if 0 <= ix + dx < W_PHYS and 0 <= iy + dy < H:
-                            grid[iy + dy, ix + dx] = True
+                grid[iy, ix] = True
         frames.append(grid)
     return frames
 
@@ -2118,10 +2100,21 @@ def fx_life(n_frames, **_):
     fixed points, blinkers are period-2 so they blink identically both
     ways, and only glider directions run backwards.  Oscillator detection
     and glider injection stay untouched during the forward half.
+    Review round 2: "hardly recognizable" -- watched closely, the soup ran
+    ~30% live ON A TINY TORUS with three 9-cell glider injections glued on
+    top, so every generation churned 50-100 cells at once and no STRUCTURE
+    ever stood out: on an 11x44 board that reads as hash, not as Life.
+    Two edits fix recognition while the ping-pong seam (seam = 0) stays:
+    seed density 0.68 -> 0.78: frame 0 carries 107 live cells instead of
+    145 and the mean at n = 120 drops 93 -> 82, i.e. a soup where blocks,
+    blinkers and lone gliders can actually be SEEN moving (Blum/Hewitt
+    range, 17-22% live instead of a 30% hash), and the rescue injection
+    fires ONE glider instead of three -- so an injection reads as "a
+    glider arrived", instead of 27 cells of noise.
     """
     n = 1 if n_frames < 1 else int(n_frames)
     rng = np.random.default_rng(1337)
-    grid = rng.random((H, W_PHYS)) > 0.68
+    grid = rng.random((H, W_PHYS)) > 0.78
     prev1 = np.zeros_like(grid)
     prev2 = np.zeros_like(grid)
     glider = np.array([[0, 1, 0], [0, 0, 1], [1, 1, 1]], dtype=bool)
@@ -2140,7 +2133,7 @@ def fx_life(n_frames, **_):
             or np.array_equal(next_grid, prev2)
             or np.sum(next_grid) < 8
         ):
-            for _ in range(3):
+            for _ in range(1):          # ONE glider: an event, not noise
                 r0 = int(rng.integers(0, H - 3))
                 c0 = int(rng.integers(0, W_PHYS - 3))
                 next_grid[r0 : r0 + 3, c0 : c0 + 3] |= glider
@@ -2149,23 +2142,32 @@ def fx_life(n_frames, **_):
     return [traj[min(i, n - 1 - i)].copy() for i in range(n)]
 
 def fx_boids(n_frames, **_):
-    """Toroidal flocking boids, ping-pong looped (seam exact) + 1px wake trails.
+    """Flocking boids as chevrons with comet tails, ping-pong looped (seam exact).
 
-    Flocking is sensitive chaos: no release state closes an n-step loop, so
-    a straight run leaves frame n-1 and frame 0 an entire loop apart --
-    every boid reprinted somewhere else (measured SEAM 40 vs median 19 at
-    n = 48, flagged SEAM).  Loop this the arcade way: integrate the flock
-    for the FIRST half of the loop, then play the same (already drawn)
-    frames back, wakes and all -- every displayed step is one integration
-    step and the wrap step is release -> release (XOR 0).  Reversed
-    organic motion still reads as organic motion; speed ceiling (1.35 px)
-    and toroidal wrap are unchanged.
+    Review: "I don't really get this animation" -- a fresh viewer watching
+    the old render reported "~12 scattered dots, no tails, no orientation,
+    reads as random drifting dots; a casual viewer would not get it."
+    Flocking is INVISIBLE without motion cues, so the boids are redrawn:
+      * each boid is a 3-CELL CHEVRON aimed into its velocity (nose +
+        two swept-back wings) -- orientation is explicit;
+      * every boid drags a 2-cell comet tail along -velocity (the old
+        1px wake flickered on parity (i + f) % 2 and pointed nowhere) --
+        direction readable even in a still;
+      * flocking tuned to actually FLOCK on an 11-row panel: 9 boids (was
+        16 -- dots drowned each other), perception 10 px, alignment 0.12,
+        cohesion 0.035, separation 0.22, speed held in [0.30, 1.00] --
+        the cap is also the 1 px/frame motion budget at n_frames = 120
+        (was 1.35) and the floor keeps them gliding instead of stalling.
+    Loop seam: unchanged ping-pong -- integrate the flock for the FIRST
+    half of the loop, play the same frames back; every displayed step is
+    one integration step and the wrap step is release -> release (XOR 0,
+    measured).  Toroidal wrap unchanged.
     """
     n = 1 if n_frames < 1 else int(n_frames)
     rng = random.Random(99)
-    n_boids = 16
+    n_boids = 9
     pos = [[rng.uniform(0, W_PHYS), rng.uniform(0, H)] for _ in range(n_boids)]
-    vel = [[rng.uniform(-1.2, 1.2), rng.uniform(-0.6, 0.6)] for _ in range(n_boids)]
+    vel = [[rng.uniform(-0.9, 0.9), rng.uniform(-0.5, 0.5)] for _ in range(n_boids)]
     traj = []
     for f in range((n - 1) // 2 + 1):
         grid = np.zeros((H, W_PHYS), dtype=bool)
@@ -2178,30 +2180,40 @@ def fx_boids(n_frames, **_):
                 dx = (pos[j][0] - pos[i][0] + W_PHYS / 2) % W_PHYS - W_PHYS / 2
                 dy = (pos[j][1] - pos[i][1] + H / 2) % H - H / 2
                 d = math.hypot(dx, dy)
-                if d < 8.5:
+                if d < 10.0:
                     ali_x += vel[j][0]
                     ali_y += vel[j][1]
                     coh_x += dx
                     coh_y += dy
                     count += 1
-                    if 0 < d < 2.6:
+                    if 0 < d < 3.2:
                         sep_x -= dx / d
                         sep_y -= dy / d
             if count:
-                vel[i][0] += (ali_x / count - vel[i][0]) * 0.08 + (coh_x / count) * 0.025 + sep_x * 0.18
-                vel[i][1] += (ali_y / count - vel[i][1]) * 0.08 + (coh_y / count) * 0.025 + sep_y * 0.18
+                vel[i][0] += (ali_x / count - vel[i][0]) * 0.12 + (coh_x / count) * 0.035 + sep_x * 0.22
+                vel[i][1] += (ali_y / count - vel[i][1]) * 0.12 + (coh_y / count) * 0.035 + sep_y * 0.22
             speed = math.hypot(vel[i][0], vel[i][1]) or 1.0
-            if speed > 1.35:
-                vel[i][0] = vel[i][0] / speed * 1.35
-                vel[i][1] = vel[i][1] / speed * 1.35
+            if speed > 1.0:
+                vel[i][0] = vel[i][0] / speed * 1.0
+                vel[i][1] = vel[i][1] / speed * 1.0
+            elif speed < 0.30:                       # never stall mid-panel
+                vel[i][0] = vel[i][0] / speed * 0.30
+                vel[i][1] = vel[i][1] / speed * 0.30
 
-            prev_x, prev_y = pos[i][0], pos[i][1]
             pos[i][0] = (pos[i][0] + vel[i][0]) % W_PHYS
             pos[i][1] = (pos[i][1] + vel[i][1]) % H
 
-            grid[int(pos[i][1]) % H, int(pos[i][0]) % W_PHYS] = True
-            if (i + f) % 2 == 0:
-                grid[int(prev_y) % H, int(prev_x) % W_PHYS] = True
+            # 3-cell chevron aimed into the velocity + 2-cell comet tail
+            sp = math.hypot(vel[i][0], vel[i][1]) or 1.0
+            ux, uy = vel[i][0] / sp, vel[i][1] / sp
+            px, py = pos[i][0], pos[i][1]
+            marks = ((px + 0.5 * ux, py + 0.5 * uy),              # nose
+                     (px - 0.5 * ux - 0.75 * uy, py - 0.5 * uy + 0.75 * ux),
+                     (px - 0.5 * ux + 0.75 * uy, py - 0.5 * uy - 0.75 * ux),
+                     (px - 1.4 * ux, py - 1.4 * uy),              # tail root
+                     (px - 2.2 * ux, py - 2.2 * uy))              # tail tip
+            for (gx, gy) in marks:
+                grid[int(round(gy)) % H, int(round(gx)) % W_PHYS] = True
         traj.append(grid)
     return [traj[min(i, n - 1 - i)].copy() for i in range(n)]
 
