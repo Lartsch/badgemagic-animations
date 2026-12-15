@@ -209,6 +209,7 @@ requirements.txt numpy, Pillow, pyusb, pyserial
 - Badge ecosystem & firmware: [badgemagic (FOSSASIA)](https://badgemagic.fossasia.org)
 - USB flash tool: [fossasia/led-name-badge-ls32](https://github.com/fossasia/led-name-badge-ls32)
 - No work taken from there, but also make sure to look into [fossasia/badgemagic-art](https://github.com/fossasia/badgemagic-art)
+- Firmware: [fossasia/badgemagic-firmware](https://github.com/fossasia/badgemagic-firmware)
 
 ## License
 
