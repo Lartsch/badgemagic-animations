@@ -1,3 +1,5 @@
+> This is now EOL since I have worked on integrating the animations (with many improvements in the animations themselves) into a fork of the official [BadgeMagic app](https://github.comfossasia/badgemagic-app). I also reworked the CLI tool into a standalone tool (Dart) that is based on the app resources and supports BT transfer. Will properly release both soon, but if you want to check it out, here is the [repository](https://github.com/Lartsch/badgemagic-app) and [release page](https://github.com/Lartsch/badgemagic-app/releases) - use at your own discretion, no support at this time!
+
 # badgemagic-animations
 
 Procedural animations for **44×11 FOSSASIA / LS32 LED name badges** — a
